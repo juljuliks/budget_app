@@ -13,6 +13,7 @@ import MerchantRowView from './parts/MerchantRowView';
 import SectionBand from './parts/SectionBand';
 import { font, space } from '@/shared/theme/tokens';
 import Empty from '@/shared/ui/Empty';
+import Loading from '@/shared/ui/Loading';
 import { toastFailure } from '@/shared/ui/toast';
 
 /**
@@ -97,7 +98,13 @@ export default function MerchantsScreen() {
             }}
           />
         )}
-        ListEmptyComponent={<Empty>{list.filtering ? 'Не найдено.' : 'Мерчанты появятся после первых покупок.'}</Empty>}
+        ListEmptyComponent={
+          list.loaded ? (
+            <Empty>{list.filtering ? 'Не найдено.' : 'Мерчанты появятся после первых покупок.'}</Empty>
+          ) : (
+            <Loading failed={list.failed} onRetry={list.load} />
+          )
+        }
         ListFooterComponent={<View style={styles.footer} />}
       />
 

@@ -7,9 +7,9 @@ import { listMerchants, MerchantRow } from '@/db/merchants';
 import { normalizeForSearch } from '@/db/transactions';
 import { onTransactionsChanged } from '@/domain/events';
 import type { CategoryInfo } from '@/entities/category';
-import { NO_CATEGORY, LOAD_FAILED } from '@/shared/lib/strings';
+import { NO_CATEGORY } from '@/shared/lib/strings';
+import { useLoadFailed } from '@/shared/lib/useLoadFailed';
 import { colors } from '@/shared/theme/theme';
-import { toastFailure } from '@/shared/ui/toast';
 
 /** Merchants of different categories (a delivery): each operation asks. */
 export const MIXED = 'Разные категории';
@@ -27,8 +27,12 @@ export function useMerchants() {
   // the categories filter, as on the operations ('none' = without a category)
   const [catFilter, setCatFilter] = useState<CategoryKey[]>([]);
   const [staleOpen, setStaleOpen] = useState(false);
+  // not loaded yet: no "Мерчанты появятся…" before the list comes
+  const [loaded, setLoaded] = useState(false);
+  const { failed, started, fail } = useLoadFailed('load merchants');
 
   const load = useCallback(() => {
+    started();
     Promise.all([listMerchants(), listCategories(), categoryColors()])
       .then(([m, cats, colorOf]) => {
         setMerchants(m);
@@ -36,9 +40,10 @@ export function useMerchants() {
         setCategories(
           new Map(cats.map((c) => [c.id, { label: categoryLabel(c), color: colorOf.get(c.id) ?? colors.border }])),
         );
+        setLoaded(true);
       })
-      .catch(toastFailure('load merchants', LOAD_FAILED));
-  }, []);
+      .catch(fail);
+  }, [started, fail]);
   useFocusEffect(load);
   useEffect(() => onTransactionsChanged(load), [load]);
 
@@ -107,6 +112,10 @@ export function useMerchants() {
   }, [shown, filtering, categories, order, staleOpen]);
 
   return {
+    /** the list came; else `failed` — said with «Повторить» (`load`) */
+    loaded,
+    failed,
+    load,
     merchants,
     categories,
     query,

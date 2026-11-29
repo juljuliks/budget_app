@@ -7,6 +7,16 @@ import type { CategoryInfo } from '@/entities/category';
 import { colors } from '@/shared/theme/theme';
 import { toastFailure } from '@/shared/ui/toast';
 import { LOAD_FAILED } from '@/shared/lib/strings';
+import { useLoadFailed } from '@/shared/lib/useLoadFailed';
+
+/** The list with one item moved from `from` to `to`; null — it stays where it is. */
+function moved<T>(items: T[], from: number, to: number): T[] | null {
+  if (to < 0 || to >= items.length || to === from) return null;
+  const next = items.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
 
 export function useMerchantCard(
   merchantId: string | null,
@@ -27,8 +37,10 @@ export function useMerchantCard(
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const { failed, started, fail } = useLoadFailed('load merchant');
   const load = useCallback(() => {
     if (merchantId === null) return;
+    started();
     Promise.all([getMerchant(merchantId), merchantCategories(merchantId, 100)])
       .then(([d, cs]) => {
         setM(d);
@@ -42,8 +54,8 @@ export function useMerchantCard(
         setList(cs.map((c) => c.id));
         setSavedList(cs.map((c) => c.id));
       })
-      .catch(toastFailure('load merchant', LOAD_FAILED));
-  }, [merchantId]);
+      .catch(fail);
+  }, [merchantId, started, fail]);
 
   // opened from an operation: the labels aren't passed in
   useEffect(() => {
@@ -91,11 +103,8 @@ export function useMerchantCard(
     setList(next);
   }
   function moveCategory(from: number, to: number) {
-    if (to < 0 || to >= list.length || to === from) return;
-    const next = list.slice();
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    setList(next);
+    const next = moved(list, from, to);
+    if (next) setList(next);
   }
   function removeCategory(index: number) {
     const next = list.filter((_, i) => i !== index);
@@ -107,6 +116,8 @@ export function useMerchantCard(
 
   return {
     m,
+    /** the merchant failed to load (`load` again) */
+    failed,
     categories,
     mixed,
     single,

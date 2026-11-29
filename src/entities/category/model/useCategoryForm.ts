@@ -9,6 +9,7 @@ import { setField } from '@/shared/ui/TextInputModal';
 import { toast, toastError, toastFailure } from '@/shared/ui/toast';
 import { CategoryFields, saveCategory } from './commands';
 import { LOAD_FAILED } from '@/shared/lib/strings';
+import { useLoadFailed } from '@/shared/lib/useLoadFailed';
 
 export type CategorySummary = { count: number; totals: Array<{ currency: string; amount_minor: number }> };
 
@@ -48,6 +49,22 @@ export function useCategoryForm({ visible, categoryId, initialTypeId, onClose, o
       .catch(toastFailure('load types', LOAD_FAILED));
   }, [form]);
 
+  // what is saved and its operations: the page waits for them (failed — «Повторить»)
+  const { failed, started, fail } = useLoadFailed('load category');
+  const loadSaved = useCallback(() => {
+    if (categoryId === undefined) return;
+    started();
+    Promise.all([getCategory(categoryId), categorySummary(categoryId)])
+      .then(([c, sum]) => {
+        if (c) {
+          setSaved({ name: c.name, emoji: c.emoji ?? '', typeId: c.type_id, color: c.color });
+          setSystemKind(isSystemCategory(c) ? c.system : null);
+        }
+        setSummary(sum);
+      })
+      .catch(fail);
+  }, [categoryId, started, fail]);
+
   // on open: what is saved, its operations, the sections and the colors in use
   useEffect(() => {
     // nothing cleared on close: the sheet keeps its content while it slides away
@@ -60,16 +77,8 @@ export function useCategoryForm({ visible, categoryId, initialTypeId, onClose, o
       setSaved({ name: '', emoji: '', typeId: initialTypeId ?? null, color: null });
       return;
     }
-    getCategory(categoryId)
-      .then((c) => {
-        if (c) {
-          setSaved({ name: c.name, emoji: c.emoji ?? '', typeId: c.type_id, color: c.color });
-          setSystemKind(isSystemCategory(c) ? c.system : null);
-        }
-      })
-      .catch(toastFailure('load category', LOAD_FAILED));
-    categorySummary(categoryId).then(setSummary).catch(toastFailure('load category summary', LOAD_FAILED));
-  }, [visible, categoryId, isNew, initialTypeId, loadTypes]);
+    loadSaved();
+  }, [visible, categoryId, isNew, initialTypeId, loadTypes, loadSaved]);
 
   const save = submitForm(form, async (v) => {
     const trimmed = v.name.trim();
@@ -104,6 +113,9 @@ export function useCategoryForm({ visible, categoryId, initialTypeId, onClose, o
     taken,
     systemKind,
     summary,
+    /** the category failed to load; `retry` loads it again */
+    failed,
+    retry: loadSaved,
     save,
   };
 }

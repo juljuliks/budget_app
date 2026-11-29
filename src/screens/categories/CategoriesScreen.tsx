@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { NO_SECTION, LOAD_FAILED } from '@/shared/lib/strings';
+import { NO_SECTION } from '@/shared/lib/strings';
 import { SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,15 +19,19 @@ import Checkbox from '@/shared/ui/Checkbox';
 import SearchBar from '@/shared/ui/SearchBar';
 import { MergeCategoriesSheet } from '@/features/category-merge';
 import Button from '@/shared/ui/Button';
-import { toastFailure } from '@/shared/ui/toast';
+
 import { font, layout, radius, space, weight } from '@/shared/theme/tokens';
 import Empty from '@/shared/ui/Empty';
+import Loading from '@/shared/ui/Loading';
+import { useLoadFailed } from '@/shared/lib/useLoadFailed';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Categories'>;
 
 /** All live categories grouped by type: a tap opens one, a long press picks several to merge. */
 export default function CategoriesScreen({ navigation }: Props) {
-  const [cats, setCats] = useState<Category[]>([]);
+  // null: not loaded yet (no "Категорий нет…" before the list comes)
+  const [cats, setCats] = useState<Category[] | null>(null);
+  const { failed, started, fail } = useLoadFailed('load categories');
   const [colorOf, setColorOf] = useState<Map<number, string>>(new Map());
   const [types, setTypes] = useState<string[]>([]);
   // "+": a new category's sheet; an existing one is a page over this one
@@ -52,21 +56,22 @@ export default function CategoriesScreen({ navigation }: Props) {
   }, [navigation]);
 
   const load = useCallback(() => {
+    started();
     Promise.all([listCategories(), categoryColors(), listCategoryTypes()])
       .then(([c, colorMap, t]) => {
         setCats(c);
         setColorOf(colorMap);
         setTypes(t.map((x) => x.name));
       })
-      .catch(toastFailure('load categories', LOAD_FAILED));
-  }, []);
+      .catch(fail);
+  }, [started, fail]);
   useFocusEffect(load);
   // a category deleted / a section edited in a sheet over this page
   useEffect(() => onTransactionsChanged(load), [load]);
 
   // listCategories is ordered by type, so consecutive runs form the sections; a search hides the empty ones
   const sections: Array<{ title: string; data: Category[] }> = [];
-  for (const item of cats.filter((c) => matchesQuery(c.name, query))) {
+  for (const item of (cats ?? []).filter((c) => matchesQuery(c.name, query))) {
     const title = item.type_name ?? NO_SECTION;
     if (sections.length === 0 || sections[sections.length - 1].title !== title) sections.push({ title, data: [] });
     sections[sections.length - 1].data.push(item);
@@ -118,7 +123,13 @@ export default function CategoriesScreen({ navigation }: Props) {
             onCancel={() => setPicked([])}
           />
         }
-        ListEmptyComponent={<Empty>{cats.length === 0 ? 'Категорий нет. Нажмите «Создать».' : 'Не найдено.'}</Empty>}
+        ListEmptyComponent={
+          cats === null ? (
+            <Loading failed={failed} onRetry={load} />
+          ) : (
+            <Empty>{cats.length === 0 ? 'Категорий нет. Нажмите «Создать».' : 'Не найдено.'}</Empty>
+          )
+        }
       />
       <NewCategorySheet visible={creating} onClose={() => setCreating(false)} onSaved={load} />
       {picked.length > 1 ? (

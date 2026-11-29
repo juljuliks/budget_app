@@ -44,7 +44,7 @@ export default function CategoryView({
   submit,
 }: Props) {
   const f = useCategoryForm({ visible: true, categoryId, onClose });
-  if (!f.summary) return <Loading />;
+  if (!f.summary) return <Loading failed={f.failed} onRetry={f.retry} />;
   const system = f.systemKind !== null;
   return (
     <Page

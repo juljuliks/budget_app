@@ -29,7 +29,7 @@ export default function MerchantView({ merchantId, onClose, onShowOperations, re
   const { m, mixed, dirty } = card;
   const { saving, save, remove } = useMerchantActions(merchantId, card, onClose);
   const [ordering, setOrdering] = useState(false);
-  if (!m) return <Loading />;
+  if (!m) return <Loading failed={card.failed} onRetry={card.load} />;
 
   return (
     <Page
