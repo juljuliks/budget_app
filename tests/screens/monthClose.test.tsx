@@ -17,7 +17,7 @@ const closedAt = async () =>
     ?.c ?? null;
 
 async function open() {
-  act(() => openMonthClose('2026-09'));
+  await act(() => openMonthClose('2026-09'));
   expect(await screen.findByText('Итоги · Сентябрь 2026')).toBeTruthy();
 }
 
@@ -99,7 +99,7 @@ describe('6.6 month close', () => {
     expect(await screen.findByText('Шаг 2 из 2 · Сбережения')).toBeTruthy();
     expect(screen.getByText(m('Да, 800 ₾'))).toBeTruthy();
     await tap('Другая сумма');
-    act(() => {
+    await act(() => {
       screen.getByLabelText('Отложено').props.onChangeText('400');
     });
     await tap('Готово');
@@ -110,7 +110,7 @@ describe('6.6 month close', () => {
 
     await tap('Изменить распределение ›');
     expect(await screen.findByText('Распределение · сентябрь')).toBeTruthy();
-    act(() => {
+    await act(() => {
       screen.getByLabelText('Отложено в «🏖 Отпуск»').props.onChangeText('100');
     });
     await tap('Сохранить');
@@ -185,7 +185,7 @@ describe('6.6 month close', () => {
     expect(await screen.findByTestId('month-report')).toBeTruthy();
     expect(await closedAt()).not.toBeNull();
     // the report's page over the History: back to it, closed there
-    back();
+    await back();
     expect(await screen.findByText('Изменить итоги ›')).toBeTruthy();
     expect(screen.queryByText('Итоги не подведены: удалось ли отложить, взносы в копилки')).toBeNull();
     expect(screen.getAllByText('Перенесено').length).toBeGreaterThan(0);
@@ -270,7 +270,7 @@ describe('6.6 month close', () => {
     expect(field.props.value).toBe('2350');
     expect(screen.getByText(m('В августе было 1 200 ₾, по бюджету +1 150 ₾ — по расчёту 2 350 ₾.'))).toBeTruthy();
     expect(screen.getByText(m('За сентябрь +1 150 ₾'))).toBeTruthy();
-    act(() => {
+    await act(() => {
       field.props.onChangeText('2300');
       field.props.onBlur();
     });
@@ -287,7 +287,7 @@ describe('6.6 month close', () => {
     await tap('Остаток');
     expect(await screen.findByText('Прошлого остатка нет — его нужно ввести один раз.')).toBeTruthy();
     const was = screen.getByLabelText('В августе было');
-    act(() => {
+    await act(() => {
       was.props.onChangeText('1200');
       was.props.onBlur();
     });

@@ -11,9 +11,9 @@ import { openApp, openMenu } from './app';
 
 // shared/ui on its own: what each prop shows and does (one look for every copy, stage 4 of REFACTOR_PLAN.md)
 describe('Banner', () => {
-  test('title, text, children; ✕ by its label; an alert is read out', () => {
+  test('title, text, children; ✕ by its label; an alert is read out', async () => {
     const close = jest.fn();
-    render(
+    await render(
       <Banner
         title="Октябрь не закрыт"
         text="Подведите итоги"
@@ -25,32 +25,32 @@ describe('Banner', () => {
     );
     expect(screen.getByText('Октябрь не закрыт')).toBeTruthy();
     expect(screen.getByText('Подведите итоги')).toBeTruthy();
-    expect(screen.UNSAFE_getByProps({ accessibilityRole: 'alert' })).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Скрыть до завтра'));
+    expect(screen.container.queryAll((n) => n.props.accessibilityRole === 'alert')).toHaveLength(1);
+    await fireEvent.press(screen.getByLabelText('Скрыть до завтра'));
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  test('onPress: the whole banner is a button with ›', () => {
+  test('onPress: the whole banner is a button with ›', async () => {
     const press = jest.fn();
-    render(<Banner title="Не распознано: 2" onPress={press} />);
+    await render(<Banner title="Не распознано: 2" onPress={press} />);
     expect(screen.getByText('›')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button'));
+    await fireEvent.press(screen.getByRole('button'));
     expect(press).toHaveBeenCalledTimes(1);
   });
 
-  test('ModeBanner: the text and "Отменить" by testID', () => {
+  test('ModeBanner: the text and "Отменить" by testID', async () => {
     const cancel = jest.fn();
-    render(<ModeBanner text="Удаление «Такси»" onCancel={cancel} testID="sort-out" />);
+    await render(<ModeBanner text="Удаление «Такси»" onCancel={cancel} testID="sort-out" />);
     expect(screen.getByTestId('sort-out-banner')).toBeTruthy();
     expect(screen.getByText('Удаление «Такси»')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('sort-out-cancel'));
+    await fireEvent.press(screen.getByTestId('sort-out-cancel'));
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('Empty', () => {
-  test('the text, in every variant', () => {
-    render(
+  test('the text, in every variant', async () => {
+    await render(
       <>
         <Empty>Не найдено.</Empty>
         <Empty compact>Пока пусто</Empty>
@@ -64,9 +64,9 @@ describe('Empty', () => {
 });
 
 describe('TextField', () => {
-  test('its label, a hint — or an error instead; an amount: the decimal keyboard, "0.00", the symbol inside', () => {
+  test('its label, a hint — or an error instead; an amount: the decimal keyboard, "0.00", the symbol inside', async () => {
     const typed = jest.fn();
-    const { rerender } = render(
+    const { rerender } = await render(
       <TextField
         label="Название"
         value=""
@@ -77,12 +77,12 @@ describe('TextField', () => {
     );
     expect(screen.getByText('Название')).toBeTruthy();
     expect(screen.getByText('До 40 символов')).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('Например, Netflix'), 'Spotify');
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, Netflix'), 'Spotify');
     expect(typed).toHaveBeenCalledWith('Spotify');
-    rerender(<TextField label="Название" value="" hint="До 40 символов" error="Введите название" />);
+    await rerender(<TextField label="Название" value="" hint="До 40 символов" error="Введите название" />);
     expect(screen.getByText('Введите название')).toBeTruthy();
     expect(screen.queryByText('До 40 символов')).toBeNull();
-    rerender(<TextField amount value="" suffix="₾" accessibilityLabel="Сумма" />);
+    await rerender(<TextField amount value="" suffix="₾" accessibilityLabel="Сумма" />);
     const field = screen.getByLabelText('Сумма');
     expect(field.props.keyboardType).toBe('decimal-pad');
     expect(field.props.placeholder).toBe('0.00');
@@ -91,9 +91,9 @@ describe('TextField', () => {
 });
 
 describe('AmountRow', () => {
-  test('its name, notes and amount; a tap by its label', () => {
+  test('its name, notes and amount; a tap by its label', async () => {
     const open = jest.fn();
-    render(
+    await render(
       <AmountRow
         title="📺 Подписки"
         notes={<Text>каждый месяц</Text>}
@@ -105,7 +105,7 @@ describe('AmountRow', () => {
     expect(screen.getByText('📺 Подписки')).toBeTruthy();
     expect(screen.getByText('каждый месяц')).toBeTruthy();
     expect(screen.getByText('70 ₾')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Подписки'));
+    await fireEvent.press(screen.getByLabelText('Подписки'));
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

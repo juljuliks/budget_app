@@ -20,8 +20,8 @@ async function fillFund(target: string, start = '') {
   await tap('Копилка');
   await tap('Настроить');
   expect(await screen.findByText('Выберите дату — посчитаем взнос в месяц')).toBeTruthy();
-  fireEvent.changeText(screen.getByLabelText('Сколько накопить'), target);
-  if (start) fireEvent.changeText(screen.getByLabelText('Уже отложено'), start);
+  await fireEvent.changeText(screen.getByLabelText('Сколько накопить'), target);
+  if (start) await fireEvent.changeText(screen.getByLabelText('Уже отложено'), start);
   await tap('Выбрать дату');
   for (let n = 0; n < 6 && !screen.queryByTestId('day-2027-01-31'); n++) await tap('›');
   await tap('#day-2027-01-31');
@@ -37,7 +37,7 @@ async function makeFund() {
   expect(await screen.findByText('Копилка «👕 Одежда» сохранена')).toBeTruthy();
   expect(await screen.findByText('Копилка: взносы и траты ›')).toBeTruthy();
   expect(screen.getByText(`1 500${N}₾ к 31 января 2027`)).toBeTruthy();
-  backToTabs();
+  await backToTabs();
   await tap('Статистика');
   await screen.findByLabelText('Добавить в план');
 }
@@ -63,7 +63,7 @@ describe('6.5 funds', () => {
 
   test('its page with the fund: no «Импульсивные покупки» at all', async () => {
     await makeFund();
-    backToTabs();
+    await backToTabs();
     await openMenu('Категории');
     await tap('👕 Одежда');
     expect(await screen.findByText('Копилка: взносы и траты ›')).toBeTruthy();
@@ -77,10 +77,10 @@ describe('6.5 funds', () => {
       await db.run("INSERT OR REPLACE INTO fx_rates (date, currency, gel_per_unit) VALUES (?, 'USD', 2.5)", [
         `2026-10-${String(d).padStart(2, '0')}`,
       ]);
-    backToTabs();
+    await backToTabs();
     await openMenu('Настройки');
     await tap('$ USD');
-    backToTabs();
+    await backToTabs();
     // 🔒 and the fund row both show 300 ₾ — wait on the fund's progress text which is unique
     await screen.findByText(/150 из 1/);
     const t = texts();
@@ -143,7 +143,7 @@ describe('6.5 funds', () => {
     await fillFund('4000');
     await tap('Сохранить копилку');
     await screen.findByText('⚠ Не успеваете к 31 января');
-    backToTabs();
+    await backToTabs();
     await tap('Статистика');
     await screen.findByLabelText('Добавить в план');
     await screen.findByLabelText('Добавить в план');
@@ -233,10 +233,10 @@ describe('6.5 funds', () => {
       await setFund('2026-10', id, { target_minor: 150000, currency: 'GEL', due: '2027-01-31', start_minor: 30000 });
     });
     await tap('Статистика');
-    fireEvent(await screen.findByText('👕 Одежда'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+    await fireEvent(await screen.findByText('👕 Одежда'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
     expect(await screen.findByLabelText('Операции')).toBeTruthy();
     expect(screen.getByLabelText('Динамика')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('План'));
+    await fireEvent.press(screen.getByLabelText('План'));
     expect(
       await screen.findByText('Траты категории «👕 Одежда» берутся из копилки и не тратят бюджет месяца.'),
     ).toBeTruthy();
@@ -254,9 +254,9 @@ describe('6.5 funds', () => {
     expect(await screen.findByText('Копилки')).toBeTruthy();
     expect(screen.getByText(`450${N}₾ из копилки`)).toBeTruthy();
     // its long press: the same menu — «Операции» are its operations of the month
-    fireEvent(screen.getByText('👕 Одежда'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+    await fireEvent(screen.getByText('👕 Одежда'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
     expect(await screen.findByLabelText('Динамика')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Операции'));
+    await fireEvent.press(screen.getByLabelText('Операции'));
     expect(await screen.findByText('ZARA')).toBeTruthy();
   });
 });

@@ -137,6 +137,15 @@
   (текст пустого списка был виден до загрузки и после ошибки), страницы категории и мерчанта (спиннер навсегда); тесты 9.10.5–9.10.8.
   **Этап 5 закрыт.**
 
+## Обновление React Native (между этапами 5 и 6)
+
+- **RN 0.71 → 0.88.1 — сделано (ветка `rn-0.88`):** React 19.3, новая архитектура (bridgeless, `ReactHost`), Hermes;
+  react-navigation 7, react-native-screens 4, safe-area-context 5, svg 15, notifee 9; `react-native-quick-sqlite` (не
+  работает без моста) → `op-sqlite`, база там же (`files/app.db`) — проверено установкой поверх на эмуляторе. Android:
+  Gradle 9.4, AGP 9.2, Kotlin 2.2, NDK 27, SDK 36/37, edge-to-edge (отступы панелей — `useSafeAreaInsets`: `Page`,
+  `BottomSheet`, тост, истории, PIN-окно; меню долгого нажатия без сдвига на строку состояния). Тесты: RNTL 14
+  (асинхронные `render` / `fireEvent` / `act`), `test-renderer`; Jest 1084 / 1084, Maestro 9 / 9.
+
 ## Этап 6. Производительность (5–7 коммитов)
 
 - Списки: «Операции», мерчанты, категории, история, «Не распознано» — `FlatList` (или FlashList, если замер покажет

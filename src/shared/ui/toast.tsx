@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/theme';
 import { font, radius, space, weight } from '../theme/tokens';
 
@@ -54,10 +55,11 @@ const hosts: number[] = [];
 let nextHost = 1;
 
 /**
- * The place a toast is drawn: one at the app's root and one in every open sheet. `inset` is how far the window
- * starts under the status bar (a sheet's window is drawn under it).
+ * The place a toast is drawn: one at the app's root and one in every open sheet. Both windows start at the top of the
+ * screen (edge-to-edge), under the status bar: the toast below it.
  */
-export function ToastHost({ inset = 0 }: { inset?: number }) {
+export function ToastHost() {
+  const statusBar = useSafeAreaInsets().top;
   const [, rerender] = useState(0);
   const me = useRef(0);
   if (!me.current) me.current = nextHost++;
@@ -98,7 +100,7 @@ export function ToastHost({ inset = 0 }: { inset?: number }) {
       style={[
         styles.wrap,
         {
-          top: inset + 8,
+          top: statusBar + 8,
           opacity: anim,
           transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] }) }],
         },
@@ -166,9 +168,6 @@ function TimeLeft({ toast: t }: { toast: Toast }) {
     </View>
   );
 }
-
-/** A sheet's window starts at the very top of the screen, under the status bar. */
-export const SHEET_INSET = StatusBar.currentHeight ?? 24;
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 1000 },

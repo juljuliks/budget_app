@@ -50,10 +50,10 @@ describe('3.1 the list', () => {
     await waitFor(() => expect(screen.queryByText('OLDSHOP')).toBeNull());
   });
   test('the search, the long unvisited ones too; nothing found', async () => {
-    fireEvent.changeText(screen.getByPlaceholderText('Найти мерчанта'), 'old');
+    await fireEvent.changeText(screen.getByPlaceholderText('Найти мерчанта'), 'old');
     expect(await screen.findByText('OLDSHOP')).toBeTruthy();
     expect(screen.queryByText('SPAR')).toBeNull();
-    fireEvent.changeText(screen.getByPlaceholderText('Найти мерчанта'), 'zzz');
+    await fireEvent.changeText(screen.getByPlaceholderText('Найти мерчанта'), 'zzz');
     expect(await screen.findByText('Не найдено.')).toBeTruthy();
     await tap('Очистить поиск');
     expect(await screen.findByText('SPAR')).toBeTruthy();
@@ -194,7 +194,7 @@ describe("3.2 a merchant's card", () => {
     await tap('Назад');
     // its page again, over the merchants
     expect(await screen.findByText('Удалить мерчанта')).toBeTruthy();
-    back();
+    await back();
     expect(await screen.findByPlaceholderText('Найти мерчанта')).toBeTruthy();
   });
 
@@ -204,7 +204,7 @@ describe("3.2 a merchant's card", () => {
     await tap(screen.getAllByText(/^👕 Одежда · \d\d:\d\d$/)[0]);
     expect(await screen.findByText('Удалить операцию')).toBeTruthy();
     expect(screen.getByText('Возврат · ZARA')).toBeTruthy();
-    back();
+    await back();
     expect(await screen.findByText('Удалить мерчанта')).toBeTruthy();
   });
 
@@ -303,7 +303,7 @@ describe('3.2.6–3.2.7 one category again', () => {
     expect(screen.queryByText('Зажмите, чтобы сменить порядок.')).toBeNull();
     expect(await screen.findByText('Перетащите. Первая — основная категория.')).toBeTruthy();
     // one row up: the release of the drag (the finger moved by about a row)
-    fireEvent(rowOf('🛒 Продукты'), 'responderRelease', { nativeEvent: {} }, { dy: -60 });
+    await fireEvent(rowOf('🛒 Продукты'), 'responderRelease', { nativeEvent: {} }, { dy: -60 });
     expect(rowOf('🛒 Продукты').props.accessibilityLabel).toMatch(/Основная категория/);
     await tap('Готово');
     await tap('Добавить');

@@ -28,7 +28,7 @@ if ! command -v java >/dev/null 2>&1; then
   exit 1
 fi
 
-# Gradle 7.5 / RN 0.71 need JDK 17 (newer JDKs are not supported)
+# Gradle 9.4 / RN 0.88 run on JDK 17
 if /usr/libexec/java_home -v 17 >/dev/null 2>&1; then
   export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 fi

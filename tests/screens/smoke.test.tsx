@@ -14,13 +14,13 @@ test('9.5 the menu ⋮ in both tabs: Категории, Мерчанты, На�
       expect(screen.getByText(t)).toBeTruthy();
     await tap('Категории');
     expect(await screen.findByLabelText('Новая категория')).toBeTruthy();
-    back();
+    await back();
     await openMenu('Мерчанты');
     expect(await screen.findByPlaceholderText('Найти мерчанта')).toBeTruthy();
-    back();
+    await back();
     await openMenu('Настройки');
     expect(await screen.findByText('Валюта')).toBeTruthy();
-    back();
+    await back();
     // back on the tab it was opened from
     if (tab === 'Операции') expect(await screen.findByPlaceholderText('Поиск: мерчант, описание, сумма…')).toBeTruthy();
     else expect(await screen.findByLabelText('Динамика трат')).toBeTruthy();

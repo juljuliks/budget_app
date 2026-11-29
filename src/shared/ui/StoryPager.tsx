@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/theme';
 import Button from './Button';
 import { CloseIcon } from './icons';
@@ -24,6 +25,8 @@ type Props = {
  */
 export default function StoryPager({ visible, title, pages, onClose, start = 0, placeholder }: Props) {
   const [at, setAt] = useState(start);
+  // edge-to-edge: the window is under the status bar and over the navigation bar
+  const insets = useSafeAreaInsets();
   // opened again: from its start
   useEffect(() => {
     if (visible) setAt(start);
@@ -33,8 +36,11 @@ export default function StoryPager({ visible, title, pages, onClose, start = 0, 
   const back = () => setAt(Math.max(0, i - 1));
   const next = () => (i >= n - 1 ? onClose() : setAt(i + 1));
   return (
-    <Modal visible={visible} onRequestClose={onClose} animationType="slide" statusBarTranslucent={false}>
-      <View style={styles.screen} testID="story">
+    <Modal visible={visible} onRequestClose={onClose} animationType="slide" statusBarTranslucent>
+      <View
+        style={[styles.screen, { paddingTop: space[14] + insets.top, paddingBottom: space[16] + insets.bottom }]}
+        testID="story"
+      >
         <View style={styles.bars}>
           {pages.map((_, k) => (
             <View key={k} style={[styles.bar, k <= i && styles.barOn]} />

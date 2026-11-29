@@ -27,8 +27,8 @@ async function measure(name: string, action: () => unknown) {
 test('«Операции»: scrolled down and up, then to the next page', async () => {
   await openApp(ops);
   await screen.findByText('SPAR');
-  const at = (y: number) =>
-    fireEvent.scroll(screen.getByTestId('operations-list'), {
+  const at = async (y: number) =>
+    await fireEvent.scroll(screen.getByTestId('operations-list'), {
       nativeEvent: {
         contentOffset: { y },
         contentSize: { height: 3000, width: 400 },
@@ -37,9 +37,9 @@ test('«Операции»: scrolled down and up, then to the next page', async 
     });
   // «＋» hides on the way down and comes back on the way up: nothing else changes
   await measure('Операции — прокрутка вниз и вверх', async () => {
-    at(300);
+    await at(300);
     await waitFor(() => expect(screen.queryByLabelText('Добавить операцию')).toBeNull());
-    at(100);
+    await at(100);
     await screen.findByLabelText('Добавить операцию');
   });
   const r = await measure('Операции — вторая страница', () => scrollTo('operations-list', 'OLDSHOP'));
@@ -77,7 +77,7 @@ test("the budget's sheet: typing 3000", async () => {
   await openBudget();
   const input = screen.getByPlaceholderText('0');
   const r = await measure('Бюджет месяца — ввод 3000 по цифре', async () => {
-    for (const t of ['3', '30', '300', '3000']) fireEvent.changeText(input, t);
+    for (const t of ['3', '30', '300', '3000']) await fireEvent.changeText(input, t);
     await screen.findByDisplayValue('3000');
   });
   expect(r.total).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 apply plugin: "com.android.application"
-apply plugin: "kotlin-android"
+apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 // the release's push (Firebase Cloud Messaging) needs the project's config; without the file the app builds as before,
 // with the daily check only (update/UpdateCheckWorker.kt)
@@ -11,9 +11,10 @@ if (file("google-services.json").exists()) {
 
 react {
     // Defaults work for a standard layout: root = "../..", entry = index.js
+    autolinkLibrariesWithApp()
 }
 
-def jscFlavor = 'org.webkit:android-jsc:+'
+def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 // versionCode: the number of commits, so every build (CI or local) installs over an older one; versionName: "1.0.N"
 // from CI (BUDGETAPP_VERSION_NAME), a local build says "-dev"
@@ -23,7 +24,7 @@ def commitCount = { ->
 
 android {
     ndkVersion rootProject.ext.ndkVersion
-    compileSdkVersion rootProject.ext.compileSdkVersion
+    compileSdk rootProject.ext.compileSdkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     namespace "com.budgetapp"
 
@@ -38,12 +39,9 @@ android {
         buildConfigField "boolean", "EMULATOR_SMS", project.hasProperty('emulatorSms') ? "true" : "false"
     }
 
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = "11"
+    buildFeatures {
+        // EMULATOR_SMS, IS_NEW_ARCHITECTURE_ENABLED…
+        buildConfig true
     }
 
     signingConfigs {
@@ -77,7 +75,7 @@ android {
             // An APK signed with the debug key can't update the phone's app (installed with the release key)
             signingConfig signingConfigs.findByName('release') ?: signingConfigs.debug
             minifyEnabled false
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
 
@@ -113,7 +111,6 @@ dependencies {
     implementation("com.google.firebase:firebase-config")
     // «На Google Диске»: the Google account and its token for the app's folder on Drive (backup/DriveModule.kt)
     implementation("com.google.android.gms:play-services-auth:20.7.0")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
@@ -121,8 +118,6 @@ dependencies {
         implementation jscFlavor
     }
 }
-
-apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
 
 // A release build without the release key stops here instead of quietly signing with the debug key
 gradle.taskGraph.whenReady { graph ->

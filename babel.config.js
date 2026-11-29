@@ -1,5 +1,5 @@
 module.exports = {
-  presets: ['module:metro-react-native-babel-preset'],
+  presets: ['module:@react-native/babel-preset'],
   // `@/…` is src/ (ARCHITECTURE.md): imports between the layers without `../../..`
   plugins: [
     [

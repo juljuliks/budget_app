@@ -1,25 +1,25 @@
 buildscript {
     ext {
-        buildToolsVersion = "33.0.0"
-        minSdkVersion = 21
-        compileSdkVersion = 33
-        targetSdkVersion = 33
-        kotlinVersion = "1.8.0"
-        // Needed by react-native-quick-sqlite (builds SQLite from C++ sources)
-        ndkVersion = "23.1.7779620"
+        buildToolsVersion = "37.0.0"
+        minSdkVersion = 24
+        compileSdkVersion = 37
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
     }
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath("com.android.tools.build:gradle:7.4.2")
+        // the versions React Native's gradle plugin brings (AGP 9, Kotlin 2.2)
+        classpath("com.android.tools.build:gradle")
         classpath("com.facebook.react:react-native-gradle-plugin")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
         // Firebase's config (app/google-services.json) read into the build: the release's push
-        classpath("com.google.gms:google-services:4.4.0")
+        classpath("com.google.gms:google-services:4.6.0")
         // crash reports (Crashlytics)
-        classpath("com.google.firebase:firebase-crashlytics-gradle:2.9.9")
+        classpath("com.google.firebase:firebase-crashlytics-gradle:3.0.8")
     }
 }
 
@@ -31,3 +31,5 @@ allprojects {
         mavenCentral()
     }
 }
+
+apply plugin: "com.facebook.react.rootproject"

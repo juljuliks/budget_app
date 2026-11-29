@@ -5,6 +5,9 @@
         <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
         <item name="toolbarStyle">@style/BudgetToolbar</item>
+        <!-- edge-to-edge: the app is under the bars, its light background behind them — their icons dark -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <!-- Reduces the gap between the back arrow and the screen title in the navigation header. -->

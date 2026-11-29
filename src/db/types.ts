@@ -6,7 +6,7 @@ export interface RunResult {
 }
 
 /**
- * Minimal async SQLite API shared by the device driver (react-native-quick-sqlite)
+ * Minimal async SQLite API shared by the device driver (op-sqlite)
  * and the Node driver (better-sqlite3, used by Jest and scripts/).
  * Every call executes exactly one statement; params are positional (`?`).
  */

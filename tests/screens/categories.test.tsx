@@ -35,11 +35,11 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
   });
 
   test('search under "Разделы": a name, empty sections hidden, nothing found', async () => {
-    fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'одеж');
+    await fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'одеж');
     expect(await screen.findByText('👕 Одежда')).toBeTruthy();
     expect(screen.queryByText('🛒 Продукты')).toBeNull();
     expect(screen.queryByText('🔁 Между своими картами')).toBeNull();
-    fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'ыыы');
+    await fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'ыыы');
     expect(await screen.findByText('Не найдено.')).toBeTruthy();
   });
 
@@ -48,7 +48,7 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     expect(await screen.findByText('Новая категория')).toBeTruthy();
     await tap('Создать');
     expect(await screen.findByText(/Введите название$/)).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Спорт');
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Спорт');
     expect(screen.getByText('Будет выглядеть так: Спорт')).toBeTruthy();
     await tap('Выбрать эмодзи');
     await tap(/^⚽/);
@@ -61,7 +61,7 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
 
   test('the same name in the same section: refused, any case', async () => {
     await tap('Новая категория');
-    fireEvent.changeText(await screen.findByPlaceholderText('Например, Спорт'), 'продукты');
+    await fireEvent.changeText(await screen.findByPlaceholderText('Например, Спорт'), 'продукты');
     await tap('Создать');
     expect(await screen.findByText(/Такая категория уже есть$/)).toBeTruthy();
   });
@@ -71,11 +71,11 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     expect(await screen.findByText('61 операция · 384.00 ₾ ›')).toBeTruthy();
     expect(screen.getByText('Последние операции')).toBeTruthy();
     expect(screen.getByText('Показать все ›')).toBeTruthy();
-    fireEvent.changeText(screen.getByDisplayValue('Продукты'), 'Еда');
+    await fireEvent.changeText(screen.getByDisplayValue('Продукты'), 'Еда');
     await tap('Сохранить');
     expect(await screen.findByText('Категория «🛒 Еда» сохранена')).toBeTruthy();
     expect(await screen.findByText('🛒 Еда')).toBeTruthy();
-    backToTabs();
+    await backToTabs();
     expect((await screen.findAllByText(/^🛒 Еда · /)).length).toBeGreaterThan(0);
   });
 
@@ -96,7 +96,7 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     await tap('Назад');
     // its page again, over the categories
     expect(await screen.findByDisplayValue('Одежда')).toBeTruthy();
-    back();
+    await back();
     expect(await screen.findByText('Разделы')).toBeTruthy();
   });
 
@@ -124,7 +124,7 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     expect(screen.getByText('Траты с лимитом')).toBeTruthy();
     expect(screen.getByText('Копилка')).toBeTruthy();
     await tap('Копилка');
-    fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Новые горы');
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Новые горы');
     await tap('Создать');
     expect(await screen.findByText(/^Категория «Новые горы» создана$/)).toBeTruthy();
     await tap('Новые горы');
@@ -163,13 +163,13 @@ describe('4.3 the sections', () => {
 
   test('a new one; its name taken', async () => {
     await tap('Новый раздел');
-    fireEvent.changeText(await screen.findByPlaceholderText('Например, Хобби'), 'Хобби');
+    await fireEvent.changeText(await screen.findByPlaceholderText('Например, Хобби'), 'Хобби');
     await tap('Создать');
     expect(await screen.findByText('Раздел «Хобби» создан')).toBeTruthy();
     // the first one's sheet gone (sliding away it still has its field)
     await waitFor(() => expect(screen.queryByPlaceholderText('Например, Хобби')).toBeNull());
     await tap('Новый раздел');
-    fireEvent.changeText(await screen.findByPlaceholderText('Например, Хобби'), 'хобби');
+    await fireEvent.changeText(await screen.findByPlaceholderText('Например, Хобби'), 'хобби');
     await tap('Создать');
     expect(await screen.findByText(/Такой раздел уже есть/)).toBeTruthy();
   });
@@ -227,7 +227,7 @@ describe('4.4 merging', () => {
     await longPress('🛍️ Покупки');
     await tap('👕 Одежда');
     await tap('Объединить (2)');
-    fireEvent.changeText(await screen.findByDisplayValue('Покупки & Одежда'), 'Продукты');
+    await fireEvent.changeText(await screen.findByDisplayValue('Покупки & Одежда'), 'Продукты');
     await tap('Объединить');
     expect(await screen.findByText(/Категория «Продукты» в этом разделе уже есть$/)).toBeTruthy();
   });
@@ -363,8 +363,8 @@ test("4.4.3: merchants of different categories — merged in their lists; all of
   const merged = (await cat('Покупки & Одежда')).id;
   const display = notifee.displayNotification as jest.Mock;
   display.mockClear();
-  const sms = (merchant: string) =>
-    act(() =>
+  const sms = async (merchant: string) =>
+    await act(() =>
       SmsBackgroundTask({
         sender: 'TBC',
         body: `12.00GEL\n(*1234)\n${merchant}\n15/10/2026 11:30`,

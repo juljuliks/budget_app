@@ -7,7 +7,7 @@ import { navigationRef } from '../../src/shared/navigation/navigation';
 
 /** the switch toggled, its saving done */
 async function toggle(label: string, on: boolean) {
-  fireEvent(screen.getByLabelText(label), 'valueChange', on);
+  await fireEvent(screen.getByLabelText(label), 'valueChange', on);
   await act(async () => {
     await new Promise((r) => setTimeout(r, 50));
   });
@@ -37,7 +37,7 @@ test('9.12.1: TBC read, Bank of Georgia off; turned on — "Балансы ка�
   expect(await screen.findByText('Хотя бы один банк должен читаться')).toBeTruthy();
   await toggle('Читать TBC', true);
 
-  backToTabs();
+  await backToTabs();
   expect(await screen.findByText('Балансы карт')).toBeTruthy();
   expect(await screen.findByText('Банк')).toBeTruthy();
   expect(screen.getByLabelText('Банк: BoG')).toBeTruthy();

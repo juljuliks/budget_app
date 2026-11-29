@@ -20,7 +20,7 @@ import java.io.File
 /**
  * Files in and out of the app for "Резервная копия" (src/features/backup): the system "save as" and "open" dialogs
  * (the user picks the place: Downloads, Google Drive, …; no storage permission needed), and putting a checked copy
- * in place of the database. The database is quick-sqlite's: `app.db` in the app's files dir.
+ * in place of the database. The database is op-sqlite's: `app.db` in the app's files dir.
  */
 class BackupModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx), ActivityEventListener {
 
@@ -34,7 +34,7 @@ class BackupModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
 
     override fun getName() = "Backup"
 
-    /** Where quick-sqlite keeps its databases: a copy is written here first, a picked file is copied here. */
+    /** Where op-sqlite keeps the database: a copy is written here first, a picked file is copied here. */
     override fun getConstants(): Map<String, Any> = mapOf("filesDir" to ctx.filesDir.absolutePath)
 
     /** "Save as" for the file `name` of the files dir, offered as `title`; true once written, false if cancelled. Deletes the file. */
@@ -223,7 +223,7 @@ class BackupModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
             for (suffix in listOf("-journal", "-wal", "-shm")) File(dir, db + suffix).delete()
             promise.resolve(true)
             Handler(Looper.getMainLooper()).post {
-                (ctx.applicationContext as ReactApplication).reactNativeHost.reactInstanceManager.recreateReactContextInBackground()
+                (ctx.applicationContext as ReactApplication).reactHost?.reload("database restored")
             }
         } catch (e: Exception) {
             promise.reject("E_RESTORE", e)
@@ -231,13 +231,13 @@ class BackupModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
     }
 
     private fun ask(intent: Intent, promise: Promise, onCancel: () -> Unit, onPicked: (Uri) -> Any) {
-        val activity = currentActivity ?: return promise.reject("E_NO_ACTIVITY", "No activity")
+        val activity = reactApplicationContext.currentActivity ?: return promise.reject("E_NO_ACTIVITY", "No activity")
         if (pending != null) return promise.reject("E_BUSY", "A file dialog is already open")
         pending = Pending(promise, onPicked, onCancel)
         activity.startActivityForResult(intent, REQUEST)
     }
 
-    override fun onActivityResult(activity: Activity?, requestCode: Int, resultCode: Int, data: Intent?) {
+    override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode != REQUEST) return
         val p = pending ?: return
         pending = null
@@ -257,7 +257,7 @@ class BackupModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
         }.start()
     }
 
-    override fun onNewIntent(intent: Intent?) {}
+    override fun onNewIntent(intent: Intent) {}
 
     companion object {
         private const val REQUEST = 4201

@@ -56,7 +56,7 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
     /** The system's account picker and the permission to the app's folder on Drive: the email, or null if cancelled. */
     @ReactMethod
     fun signIn(promise: Promise) {
-        val activity = currentActivity ?: return promise.reject("NO_ACTIVITY", "no activity")
+        val activity = reactApplicationContext.currentActivity ?: return promise.reject("NO_ACTIVITY", "no activity")
         signingIn?.resolve(null)
         signingIn = promise
         // the account picked anew each time ("Сменить аккаунт" too)
@@ -64,7 +64,7 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
         client.signOut().addOnCompleteListener { activity.startActivityForResult(client.signInIntent, REQUEST) }
     }
 
-    override fun onActivityResult(activity: Activity?, requestCode: Int, resultCode: Int, data: Intent?) {
+    override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode != REQUEST) return
         val promise = signingIn ?: return
         signingIn = null
@@ -77,7 +77,7 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
         }
     }
 
-    override fun onNewIntent(intent: Intent?) {}
+    override fun onNewIntent(intent: Intent) {}
 
     @ReactMethod
     fun signOut(promise: Promise) {
@@ -90,7 +90,7 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
         return try {
             GoogleAuthUtil.getToken(ctx, account, "oauth2:$SCOPE")
         } catch (e: UserRecoverableAuthException) {
-            e.intent?.let { currentActivity?.startActivity(it) }
+            e.intent?.let { reactApplicationContext.currentActivity?.startActivity(it) }
             throw IllegalStateException("NEED_PERMISSION")
         }
     }

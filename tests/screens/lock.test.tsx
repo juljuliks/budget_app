@@ -29,7 +29,7 @@ const hidden = (text: string) => expect(screen.queryByText(text)).toBeNull();
 const toggle = async (label: string, on: boolean) => {
   const sw = await screen.findByLabelText(label);
   await act(async () => {
-    fireEvent(sw, 'valueChange', on);
+    await fireEvent(sw, 'valueChange', on);
   });
 };
 

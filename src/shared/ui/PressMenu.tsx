@@ -6,7 +6,6 @@ import {
   GestureResponderEvent,
   Modal,
   Pressable,
-  StatusBar,
   StyleProp,
   StyleSheet,
   Text,
@@ -23,6 +22,9 @@ import { useScrollLock } from './scrollLock';
 import { setRowMenuUsed } from '../settings/rowMenuHint';
 import { font, space, weight } from '../theme/tokens';
 
+/** the curve as a plain function (RN's Easing methods aren't bound) */
+const quad = (t: number) => Easing.quad(t);
+
 export type PressAction = { key: string; label: string; icon: (color: string) => React.ReactNode; onPress: () => void };
 
 type Props = {
@@ -35,8 +37,6 @@ type Props = {
 
 type Open = { start: Point; buttons: Point[]; holding: boolean; moved: boolean };
 
-// the overlay is drawn under the status bar too; the touches' pageY are from under it
-const TOP_INSET = StatusBar.currentHeight ?? 0;
 const LONG_PRESS = 350;
 // a scroll's first move doesn't press the row: it isn't pressed (nor shrinks) before this
 const PRESS_DELAY = 120;
@@ -53,7 +53,7 @@ function usePressScale() {
     Animated.timing(scale, {
       toValue: HELD_SCALE,
       duration: LONG_PRESS - PRESS_DELAY,
-      easing: Easing.out(Easing.quad),
+      easing: Easing.out(quad),
       useNativeDriver: true,
     }).start();
   // a tap's pulse isn't cut short by its own press-out
@@ -67,7 +67,7 @@ function usePressScale() {
       Animated.timing(scale, {
         toValue: HELD_SCALE,
         duration: TAP_SHRINK,
-        easing: Easing.out(Easing.quad),
+        easing: Easing.out(quad),
         useNativeDriver: true,
       }),
       Animated.spring(scale, { toValue: 1, useNativeDriver: true }),
@@ -181,7 +181,7 @@ export default function PressMenu({ actions, style, accessibilityHint, testID, c
         <Pressable accessibilityRole="button" style={styles.backdrop} onPress={close} accessibilityLabel="Закрыть" />
         {/* four: a cross close around the finger, on a plate of its shape; two or three: round buttons in an arc */}
         {open?.buttons.length === 4 ? (
-          <DPad actions={actions} buttons={open.buttons} hover={hover} top={TOP_INSET} onPress={run} />
+          <DPad actions={actions} buttons={open.buttons} hover={hover} onPress={run} />
         ) : (
           open?.buttons.map((b, i) => {
             const on = hover === i;
@@ -192,7 +192,7 @@ export default function PressMenu({ actions, style, accessibilityHint, testID, c
                 onPress={() => run(i)}
                 accessibilityRole="button"
                 accessibilityLabel={actions[i].label}
-                style={[styles.button, { left: b.x - 40, top: b.y + TOP_INSET - r }]}
+                style={[styles.button, { left: b.x - 40, top: b.y - r }]}
               >
                 <View style={[styles.circle, { width: r * 2, height: r * 2, borderRadius: r }, on && styles.circleOn]}>
                   {actions[i].icon(on ? colors.onAccent : colors.accent)}
@@ -208,7 +208,7 @@ export default function PressMenu({ actions, style, accessibilityHint, testID, c
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.backdropLight },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.backdropLight },
   // 80 wide: the label fits under the circle
   button: { position: 'absolute', width: 80, alignItems: 'center', gap: space[4] },
   circle: {

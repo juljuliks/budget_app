@@ -289,7 +289,7 @@ describe('7.2.6–7.3.7 the reports as pages', () => {
     await tap('Отчёт за месяц ›');
     expect(await screen.findByRole('tab', { name: '$ USD', selected: true })).toBeTruthy();
     const page = screen.getByTestId('month-report');
-    fireEvent.press(screen.getByRole('tab', { name: '₾ GEL' }));
+    await fireEvent.press(screen.getByRole('tab', { name: '₾ GEL' }));
     // recounted in place: the same page, no loading in between
     expect(screen.getByTestId('month-report')).toBe(page);
     expect(await screen.findByRole('tab', { name: '₾ GEL', selected: true })).toBeTruthy();

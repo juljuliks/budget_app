@@ -70,7 +70,7 @@ class AppLockModule(private val ctx: ReactApplicationContext) : ReactContextBase
      */
     @ReactMethod
     fun authenticate(title: String, subtitle: String, negative: String, promise: Promise) {
-        val activity = currentActivity as? FragmentActivity ?: return promise.resolve("error")
+        val activity = reactApplicationContext.currentActivity as? FragmentActivity ?: return promise.resolve("error")
         UiThreadUtil.runOnUiThread {
             // the app in the background (screen off, another app): Android drops the window without a word and the
             // promise would never settle — the app then thinks a system window is still over it

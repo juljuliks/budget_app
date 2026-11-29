@@ -15,7 +15,7 @@ module.exports = {
     },
     {
       displayName: 'screens',
-      preset: 'react-native',
+      preset: '@react-native/jest-preset',
       testMatch: ['<rootDir>/tests/screens/**/*.test.tsx'],
       setupFiles: ['<rootDir>/tests/screens/setup.ts'],
       setupFilesAfterEnv: ['<rootDir>/tests/screens/afterEnv.ts'],

@@ -1,12 +1,23 @@
 // The screens' tests: native parts the app uses, replaced (no device here).
 // the render counter (countRenders) listens to React's commits: its hook is there before React loads
 require('./renders').installRenderCounter();
+// test-renderer doesn't tell DevTools about its renderer: each one it makes is introduced here, so its commits reach the hook
+jest.mock('react-reconciler', () => {
+  const make = jest.requireActual('react-reconciler');
+  return (config: object) => {
+    const renderer = make(config);
+    renderer.injectIntoDevTools({ bundleType: 1, version: '19', rendererPackageName: 'test-renderer' });
+    return renderer;
+  };
+});
 /* eslint-disable @typescript-eslint/no-var-requires */
 jest.mock('@notifee/react-native', () => {
   const mock = require('@notifee/react-native/jest-mock');
   // no notification opened the app
   return { ...mock, __esModule: true, default: { ...mock.default, getInitialNotification: jest.fn(async () => null) } };
 });
+// the bars' insets: zero, the provider drawing at once (the real one waits for the native side)
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('react-native-svg', () => {
   const React = require('react');
   const { View } = require('react-native');

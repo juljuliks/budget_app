@@ -75,10 +75,11 @@ jest.mock('../../src/backup/database', () => ({
 afterAll(() => fs.rmSync(mockDir, { recursive: true, force: true }));
 
 /** The switch of the backup sheet («Автокопия») by its label, turned on or off. */
-const flip = async (label: string, on: boolean) => fireEvent(await screen.findByLabelText(label), 'valueChange', on);
+const flip = async (label: string, on: boolean) =>
+  await fireEvent(await screen.findByLabelText(label), 'valueChange', on);
 
-const type = (placeholder: string, text: string) =>
-  fireEvent.changeText(screen.getByPlaceholderText(placeholder), text);
+const type = async (placeholder: string, text: string) =>
+  await fireEvent.changeText(screen.getByPlaceholderText(placeholder), text);
 
 async function openBackup() {
   await openApp(ops);
@@ -214,16 +215,16 @@ test('9.9.8 the password (no row of its own: asked after the folder): at least 8
   await flip('Автокопия', true);
   await tap('Сохранить');
   await screen.findByPlaceholderText('Повторите пароль');
-  type('Пароль', 'short');
-  type('Повторите пароль', 'short');
+  await type('Пароль', 'short');
+  await type('Повторите пароль', 'short');
   await tap('Задать пароль');
   expect(await screen.findByText(/Пароль — не короче 8 символов/)).toBeTruthy();
-  type('Пароль', 'синий кит 42');
-  type('Повторите пароль', 'синий кот 42');
+  await type('Пароль', 'синий кит 42');
+  await type('Повторите пароль', 'синий кот 42');
   await tap('Задать пароль');
   expect(await screen.findByText(/Пароли не совпадают/)).toBeTruthy();
   expect(mockNative.setPassword).not.toHaveBeenCalled();
-  type('Повторите пароль', 'синий кит 42');
+  await type('Повторите пароль', 'синий кит 42');
   await tap('Задать пароль');
   // set, then the folder's first copy: «Автокопия включена» over «Пароль для копий задан»
   expect(await screen.findByText('Автокопия включена')).toBeTruthy();
@@ -251,11 +252,11 @@ test('9.9.10 an encrypted copy restored: its password asked, asked again when wr
   await tap('Восстановить из копии');
   await tap('Из файла');
   expect(await screen.findByText('Копия зашифрована: введите пароль, заданный при её сохранении.')).toBeTruthy();
-  type('Пароль', 'не тот пароль');
+  await type('Пароль', 'не тот пароль');
   await tap('Открыть');
   expect(await screen.findByText(/Неверный пароль/)).toBeTruthy();
   await screen.findByPlaceholderText('Пароль');
-  type('Пароль', 'синий кит 42');
+  await type('Пароль', 'синий кит 42');
   await tap('Открыть');
   expect(await screen.findByText('Восстановить из копии?')).toBeTruthy();
   expect(mockNative.decryptFile).toHaveBeenLastCalledWith('restore-check.db', 'restore-plain.db', 'синий кит 42');
@@ -321,8 +322,8 @@ test('9.9.14 "Сменить пароль" (by «Сменить папку», wh
   await screen.findByPlaceholderText('Повторите пароль');
   // the copies made keep the old one: said
   expect(screen.getByText(/Уже сохранённые останутся со старым/)).toBeTruthy();
-  type('Пароль', 'зелёный кит 7');
-  type('Повторите пароль', 'зелёный кит 7');
+  await type('Пароль', 'зелёный кит 7');
+  await type('Повторите пароль', 'зелёный кит 7');
   await tap('Задать пароль');
   expect(await screen.findByText('Пароль для копий задан')).toBeTruthy();
   expect(mockNative.setPassword).toHaveBeenCalledWith('зелёный кит 7');
@@ -339,8 +340,8 @@ test('9.9.14a «Локально» without a password: «Задать парол
   expect(screen.queryByText('Сменить пароль')).toBeNull();
   await tap('Задать пароль');
   await screen.findByPlaceholderText('Повторите пароль');
-  type('Пароль', 'синий кит 42');
-  type('Повторите пароль', 'синий кит 42');
+  await type('Пароль', 'синий кит 42');
+  await type('Повторите пароль', 'синий кит 42');
   await tap('Задать пароль');
   expect(await screen.findByText('Пароль для копий задан')).toBeTruthy();
   expect(mockNative.setPassword).toHaveBeenCalledWith('синий кит 42');
@@ -375,8 +376,8 @@ test('9.9.15 «На Google Диске»: the account, then the password (a must)
   await tap('Сохранить');
   // no password yet: asked right away
   await screen.findByPlaceholderText('Повторите пароль');
-  type('Пароль', 'синий кит 42');
-  type('Повторите пароль', 'синий кит 42');
+  await type('Пароль', 'синий кит 42');
+  await type('Повторите пароль', 'синий кит 42');
   await tap('Задать пароль');
   expect(await screen.findByText('Автокопия — на Google Диске')).toBeTruthy();
   expect(mockNative.encryptFile).toHaveBeenCalledWith('cloud-copy.db', 'cloud-copy.db.enc');
@@ -434,7 +435,7 @@ test('9.9.19 «Восстановить из копии» → «С Google Дис
   await tap(/^7 окт/);
   await screen.findByPlaceholderText('Пароль');
   expect(mockDrive.download).toHaveBeenCalledWith('old', 'restore-check.db');
-  type('Пароль', 'синий кит 42');
+  await type('Пароль', 'синий кит 42');
   await tap('Открыть');
   expect(await screen.findByText('Восстановить из копии?')).toBeTruthy();
   await tap('Восстановить');
@@ -475,8 +476,8 @@ test('9.9.22 «Локально»: the password set right after the folder — t
   await flip('Автокопия', true);
   await tap('Сохранить');
   await screen.findByPlaceholderText('Повторите пароль');
-  type('Пароль', 'синий кит 42');
-  type('Повторите пароль', 'синий кит 42');
+  await type('Пароль', 'синий кит 42');
+  await type('Повторите пароль', 'синий кит 42');
   await tap('Задать пароль');
   expect(await screen.findByText('Автокопия включена')).toBeTruthy();
   expect(mockNative.setPassword).toHaveBeenCalledWith('синий кит 42');
@@ -505,8 +506,8 @@ test('9.9.24 «Экспорт копии» with a password set in its window: th
   await openBackup();
   await tap('Экспорт копии');
   await screen.findByPlaceholderText('Повторите пароль');
-  type('Пароль', 'синий кит 42');
-  type('Повторите пароль', 'синий кит 42');
+  await type('Пароль', 'синий кит 42');
+  await type('Повторите пароль', 'синий кит 42');
   await tap('Задать пароль');
   expect(await screen.findByText('Копия сохранена')).toBeTruthy();
   expect(mockNative.setPassword).toHaveBeenCalledWith('синий кит 42');

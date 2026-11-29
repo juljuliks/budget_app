@@ -22,7 +22,7 @@ export async function openApp(seed?: () => Promise<void>) {
   await setRowMenuUsed(false);
   await setSelectUsed(false);
   resetLockedPct();
-  render(<App />);
+  await render(<App />);
   await screen.findByPlaceholderText('Поиск: мерчант, описание, сумма…');
 }
 
@@ -30,21 +30,25 @@ export async function openApp(seed?: () => Promise<void>) {
 export async function tap(what: string | RegExp | Element) {
   const el = typeof what === 'string' || what instanceof RegExp ? await find(what) : what;
   // as a finger does: the press starts, then the tap (a row resets its long-press mark on press-in)
-  fireEvent(el, 'pressIn');
-  fireEvent.press(el);
+  await fireEvent(el, 'pressIn');
+  await fireEvent.press(el);
 }
 
 export async function longPress(what: string | RegExp) {
-  fireEvent(await find(what), 'longPress');
+  await fireEvent(await find(what), 'longPress');
 }
 
 /** A long press's button over the finger (PressMenu): a category's «Операции» / «План» / «Динамика» in the stats. */
 export async function pressAction(what: string | RegExp, action: string) {
-  fireEvent(await find(what), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
-  fireEvent.press(await screen.findByLabelText(action));
+  await fireEvent(await find(what), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+  await fireEvent.press(await screen.findByLabelText(action));
 }
 
 type Element = ReturnType<typeof screen.getByText>;
+
+/** An open sheet, and also a PIN window (over the sheets): their testIDs (BottomSheet, PinScreen) */
+const OPEN_SHEET = 'open-sheet';
+const OPEN_LAYER = /^open-(sheet|pin)$/;
 
 /**
  * The element, waiting for it to show: in the topmost open sheet or PIN window when one is open (it covers the page
@@ -54,10 +58,7 @@ async function find(what: string | RegExp) {
   return waitFor(() => {
     if (typeof what === 'string' && what.startsWith('#')) return screen.getByTestId(what.slice(1));
     // the open sheets (one sliding away is still drawn but not open) and the PIN windows over them (LockHost, last)
-    const sheets = screen.UNSAFE_root.findAll(
-      (n: { type: { name?: string }; props: { visible?: unknown } }) =>
-        (n.type?.name === 'BottomSheet' || n.type?.name === 'PinScreen') && n.props.visible === true,
-    );
+    const sheets = screen.queryAllByTestId(OPEN_LAYER);
     // a sheet open: only in the topmost one (what is under it can't be tapped; and its content may still be loading)
     for (const scope of sheets.length ? [within(sheets[sheets.length - 1])] : [screen]) {
       const byText = scope.queryAllByText(what);
@@ -89,14 +90,14 @@ export async function scrollTo(testId: string, text: string | RegExp, pages = 10
   for (let i = 0; i < pages; i++) {
     if (screen.queryAllByText(text).length) return;
     const list = screen.getByTestId(testId);
-    fireEvent.scroll(list, {
+    await fireEvent.scroll(list, {
       nativeEvent: {
         contentOffset: { y: 100000 },
         contentSize: { height: 100500, width: 400 },
         layoutMeasurement: { height: 800, width: 400 },
       },
     });
-    fireEvent(list, 'endReached');
+    await fireEvent(list, 'endReached');
     // the next page from the database
     await act(() => new Promise((r) => setTimeout(r, 100)));
   }
@@ -105,14 +106,12 @@ export async function scrollTo(testId: string, text: string | RegExp, pages = 10
 
 /** Every text on the screen now, in order, nested texts joined into their line (for debugging and order checks). */
 export function texts(): string[] {
-  type Node = { type: unknown; parent: Node | null; children: Array<Node | string> };
-  const flat = (n: Node | string): string => (typeof n === 'string' ? n : n.children.map(flat).join(''));
-  const isText = (n: Node | null) => !!n && n.type === 'Text';
-  return (
-    screen.UNSAFE_root.findAll(
-      (n: Node) => isText(n) && !isText(n.parent?.parent ?? null) && !isText(n.parent),
-    ) as Node[]
-  ).map((n) => flat(n).replace(/\s/g, ' '));
+  type Node = Element | string;
+  const flat = (n: Node): string => (typeof n === 'string' ? n : n.children.map(flat).join(''));
+  const isText = (n: Element | null) => !!n && n.type === 'Text';
+  return screen.container
+    .queryAll((n) => isText(n) && !isText(n.parent?.parent ?? null) && !isText(n.parent))
+    .map((n) => flat(n).replace(/\s/g, ' '));
 }
 
 /** The tab header's menu ⋮ → one of its pages ("Категории", "Мерчанты", "Настройки"). */
@@ -129,27 +128,27 @@ export async function openSettings(tab: 'Бюджет' | 'Банки' | 'При�
 }
 
 /** Back one page (the stack's header is native, not drawn here). */
-export function back() {
-  act(() => navigationRef.goBack());
+export async function back() {
+  await act(() => navigationRef.goBack());
 }
 
 /** Back from the pages over the tabs (the stack's header is native, not drawn here): to the tabs. */
-export function backToTabs() {
-  act(() => {
-    while (navigationRef.canGoBack() && navigationRef.getRootState().routes.length > 1) navigationRef.goBack();
+export async function backToTabs() {
+  await act(() => {
+    while (navigationRef.canGoBack() && (navigationRef.getRootState()?.routes.length ?? 0) > 1) navigationRef.goBack();
   });
 }
 
 /** A tap in the hole of the month's donut («из 3 666 ₾ ✏️»): its budget's sheet. */
-export function tapDonutCenter() {
-  fireEvent(screen.getByTestId('month-budget'), 'responderRelease', {
+export async function tapDonutCenter() {
+  await fireEvent(screen.getByTestId('month-budget'), 'responderRelease', {
     nativeEvent: { locationX: 110, locationY: 110 },
   });
 }
 /** From the month stats: its budget's sheet — a tap in the donut's hole, without a plan «Бюджет месяца ›». */
 export async function openBudget() {
   await waitFor(() => expect(screen.queryByText(/^из .* ₾$/) ?? screen.queryByText('Бюджет месяца ›')).toBeTruthy());
-  if (screen.queryByText(/^из .* ₾$/)) tapDonutCenter();
+  if (screen.queryByText(/^из .* ₾$/)) await tapDonutCenter();
   else await tap('Бюджет месяца ›');
 }
 /** From the month stats: a category's amount in the plan (its long press, «План» / «В план»). */
@@ -159,8 +158,8 @@ export async function openPlanOf(category: string | RegExp) {
     const all = within(screen.getByTestId('month-stats')).getAllByText(category);
     return all[all.length - 1];
   });
-  fireEvent(row, 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
-  fireEvent.press(await screen.findByLabelText(/^(План|В план)$/));
+  await fireEvent(row, 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+  await fireEvent.press(await screen.findByLabelText(/^(План|В план)$/));
 }
 /** From the stats: plan and spending by months, a page (the last item of the period list). */
 export async function openHistoryPage() {
@@ -178,19 +177,13 @@ export async function openNextMonth() {
  * The last switch of the topmost open sheet (a closed one keeps its content drawn), else of the page; with `label` —
  * the SwitchRow of that label ("Подписки" and "Импульсивные покупки" on a category's page).
  */
-export function toggleSwitch(on: boolean, label?: string) {
-  const sheets = screen.UNSAFE_root.findAll(
-    (n: { type: { name?: string }; props: { visible?: unknown } }) =>
-      n.type?.name === 'BottomSheet' && n.props.visible === true,
+export async function toggleSwitch(on: boolean, label?: string) {
+  const sheets = screen.queryAllByTestId(OPEN_SHEET);
+  const root = sheets.length ? sheets[sheets.length - 1] : screen.container;
+  const all = root.queryAll(
+    (n) => n.type === 'RCTSwitch' && (label === undefined || n.props.accessibilityLabel === label),
   );
-  let root = sheets.length ? sheets[sheets.length - 1] : screen.UNSAFE_root;
-  if (label)
-    root = root.find(
-      (n: { type: { name?: string }; props: { label?: unknown } }) =>
-        n.type?.name === 'SwitchRow' && n.props.label === label,
-    );
-  const all = root.findAll((n: { props: { onValueChange?: unknown } }) => typeof n.props.onValueChange === 'function');
-  fireEvent(all[all.length - 1], 'valueChange', on);
+  await fireEvent(all[all.length - 1], 'valueChange', on);
 }
 
 export { screen };
@@ -209,7 +202,7 @@ export async function toStory(text: string | RegExp, pages = 7) {
 /** A month's report as stories (fresh, as from its banner or notification): the tests' today is past the window. */
 export async function openStories(ym: string) {
   const { openMonthReport } = require('../../src/shared/navigation/sheets');
-  act(() => openMonthReport(ym));
+  await act(() => openMonthReport(ym));
   const [y, m] = ym.split('-').map(Number);
   const { monthTitle } = require('../../src/shared/lib/dates');
   await screen.findByText(`Отчёт · ${monthTitle(y, m - 1)}`);
@@ -218,6 +211,6 @@ export async function openStories(ym: string) {
 /** «Итоги …» as stories (fresh: 24 December — 7 January; the tests' today is not). */
 export async function openYearStories(year: number) {
   const { openYearReport } = require('../../src/shared/navigation/sheets');
-  act(() => openYearReport(year));
+  await act(() => openYearReport(year));
   await screen.findByText(`Итоги ${year}`);
 }

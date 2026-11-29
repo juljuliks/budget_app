@@ -9,8 +9,8 @@ import { navigationRef } from '../../src/shared/navigation/navigation';
 
 const PUSH = (amount: string, cur: string, merchant: string, day: string) =>
   `TBC Bank\nPayment · ${amount} ${cur}, ${merchant}, ${day}.10.2026 10:00. Card *1234. Balance: 2 843.17 GEL`;
-const push = (body: string, minutesAgo = 0) =>
-  act(async () => {
+const push = async (body: string, minutesAgo = 0) =>
+  await act(async () => {
     await ingestSms({ sender: 'push:ge.tbcbank', body, timestamp: Date.now() - minutesAgo * 60000, source: 'push' });
   });
 const ops = async () =>
@@ -127,7 +127,7 @@ test('1.7.5: Настройки → «Шаблоны сообщений»: each 
   await screen.findByText('Скрыто сообщений: 1');
   // back from "Не распознано" to the operations
   expect(await screen.findByText('Всё разобрано.')).toBeTruthy();
-  act(() => navigationRef.goBack());
+  await act(() => navigationRef.goBack());
   await openSettings('Банки');
   await tap('Шаблоны сообщений');
   expect(await screen.findByText('Не операция · Уведомление TBC')).toBeTruthy();

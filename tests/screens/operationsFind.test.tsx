@@ -4,8 +4,8 @@ import { openApp, rowOf, screen, scrollTo, tap } from './app';
 import { ops } from '../e2e/seeds';
 import { dayKeyOf } from '../../src/shared/lib/dateRange';
 
-const search = (text: string) =>
-  fireEvent.changeText(screen.getByPlaceholderText('Поиск: мерчант, описание, сумма…'), text);
+const search = async (text: string) =>
+  await fireEvent.changeText(screen.getByPlaceholderText('Поиск: мерчант, описание, сумма…'), text);
 /** the list shows exactly these (and not those) */
 async function shows(yes: string[], no: string[] = []) {
   await waitFor(() => {
@@ -19,40 +19,40 @@ describe('2.2 the search', () => {
   beforeEach(() => openApp(ops));
 
   test('by merchant, any case', async () => {
-    search('spar');
+    await search('spar');
     await shows(['SPAR', 'Применено фильтров: 1'], ['WOLT', 'Возврат · ZARA']);
   });
   test('by note', async () => {
-    search('маме');
+    await search('маме');
     await shows(['GLOVO'], ['SPAR']);
   });
   test('by the amount in the SMS', async () => {
-    search('45');
+    await search('45');
     await shows(['WOLT'], ['GLOVO', 'SPAR']);
   });
   test('by category', async () => {
-    search('одежда');
+    await search('одежда');
     await shows(['Возврат · ZARA'], ['SPAR', 'WOLT']);
   });
   test('"без категории": the uncategorized', async () => {
-    search('без категории');
+    await search('без категории');
     // a deposit is in "Пополнение счёта"
     await shows(['Перевод · NINO B', 'GLOVO'], ['SPAR', 'Пополнение · SALARY']);
   });
   test('"пополнение счёта": the deposits', async () => {
-    search('пополнение счёта');
+    await search('пополнение счёта');
     await shows(['Пополнение · SALARY'], ['SPAR', 'GLOVO']);
   });
   test('several words: all of them', async () => {
-    search('zara 120');
+    await search('zara 120');
     await shows(['−120.00 ₾'], ['−80.00 ₾', 'Возврат · ZARA']);
   });
   test('ё and е are the same', async () => {
-    search('еще');
+    await search('еще');
     await shows(['WOLT'], ['SPAR']);
   });
   test('nothing found; ✕ clears it', async () => {
-    search('xyzxyz');
+    await search('xyzxyz');
     await shows(['Ничего не найдено.']);
     await tap('Очистить поиск');
     await shows(['SPAR', 'WOLT'], ['Применено фильтров: 1']);
@@ -124,7 +124,7 @@ describe('2.3 the filters', () => {
     await tap('#filter-kind');
     await tap('Возврат');
     await tap('Готово');
-    search('zara');
+    await search('zara');
     await shows(['Применено фильтров: 2']);
     await tap('Применено фильтров: 2');
     expect(await screen.findByText('Фильтры')).toBeTruthy();

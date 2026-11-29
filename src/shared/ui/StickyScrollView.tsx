@@ -49,7 +49,7 @@ function flatten(children: React.ReactNode, prefix = ''): React.ReactElement[] {
 export default function StickyScrollView({ children, ...props }: ScrollViewProps) {
   const items = flatten(children);
   const sticky = items.flatMap((c, i) => (c.type === SectionHeader ? [i] : []));
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // a row's long press holds the finger (PressMenu): no scrolling meanwhile, without re-rendering the rows
   const lock = useCallback(
     (on: boolean) => ref.current?.setNativeProps({ scrollEnabled: !on && props.scrollEnabled !== false }),

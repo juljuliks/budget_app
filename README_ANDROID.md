@@ -47,12 +47,12 @@ source ~/.zshrc
 
 Запуск на устройстве (debug)
 ---------------------------------
-Сборка требует именно JDK 17 (Gradle 7.5.1 не работает с более новыми JDK); `build_and_install.sh` выставляет `JAVA_HOME` сам.
+Сборка требует JDK 17 (Gradle 9.4); `build_and_install.sh` выставляет `JAVA_HOME` сам.
 
-Также нужны NDK и CMake (их использует `react-native-quick-sqlite`):
+Также нужны NDK и CMake (их используют React Native и `op-sqlite`); первая сборка ставит их сама, или заранее:
 
 ```bash
-~/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager "ndk;23.1.7779620" "cmake;3.22.1"
+~/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager "ndk;27.1.12297006" "cmake;3.22.1"
 ```
 
 База данных на устройстве: `app.db` во внутреннем хранилище приложения; схема создаётся и обновляется миграциями из `src/db/migrations.ts` при первом обращении.

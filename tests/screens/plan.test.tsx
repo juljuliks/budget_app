@@ -52,7 +52,7 @@ describe("6.1 the month's budget", () => {
     expect(sectionTitles().length).toBeGreaterThan(0);
     await openBudget();
     expect(await screen.findByText('Уже запланировано: 500 ₾')).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('0'), '3000');
+    await fireEvent.changeText(screen.getByPlaceholderText('0'), '3000');
     await tap('Сохранить');
     expect(await screen.findByText('Бюджет месяца сохранён')).toBeTruthy();
     expect(await month()).toMatchObject({ b: 300000, s: 1 });
@@ -108,7 +108,7 @@ describe("6.1 the month's budget", () => {
   test('less than what is planned with the locked and the share: refused', async () => {
     await openPlan();
     await openBudget();
-    fireEvent.changeText(await screen.findByDisplayValue('3000'), '2500');
+    await fireEvent.changeText(await screen.findByDisplayValue('3000'), '2500');
     await tap('Сохранить');
     expect(
       await screen.findByText(
@@ -121,7 +121,7 @@ describe("6.1 the month's budget", () => {
   test('removed: 0', async () => {
     await openPlan();
     await openBudget();
-    fireEvent.changeText(await screen.findByDisplayValue('3000'), '0');
+    await fireEvent.changeText(await screen.findByDisplayValue('3000'), '0');
     await tap('Сохранить');
     expect(await screen.findByText('Бюджет месяца убран')).toBeTruthy();
     expect(await month()).toMatchObject({ b: null, l: 0, u: null });
@@ -178,13 +178,12 @@ test('6.3.13 the «План» tab of a month without a plan: the hint', async ()
 describe('6.2 locked for savings, the share outside the plan, the leftover', () => {
   beforeEach(() => openPlan());
   const sliders = () =>
-    screen.UNSAFE_root.findAll(
-      (n: { props: { accessibilityRole?: string; onAccessibilityAction?: unknown } }) =>
-        n.props.accessibilityRole === 'adjustable' && typeof n.props.onAccessibilityAction === 'function',
+    screen.container.queryAll(
+      (n) => n.props.accessibilityRole === 'adjustable' && typeof n.props.onAccessibilityAction === 'function',
     );
-  const step = (i: number, actionName: 'increment' | 'decrement') =>
-    act(() => {
-      fireEvent(sliders()[i], 'accessibilityAction', { nativeEvent: { actionName } });
+  const step = async (i: number, actionName: 'increment' | 'decrement') =>
+    await act(async () => {
+      await fireEvent(sliders()[i], 'accessibilityAction', { nativeEvent: { actionName } });
     });
 
   test("6.2.1 🔒 — no field: the settings' % of the amount typed, «Процент — в Настройках ›»; what is free in the plan", async () => {
@@ -195,7 +194,7 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
     // 3 000 − 2 160 planned − 300 🔒 − 300 outside the plan
     expect(screen.getByText('Свободно в плане: 240 ₾ — не распределите, уйдёт в 💰 Сэкономлено')).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'MAX' })).toBeTruthy();
-    fireEvent.changeText(screen.getByDisplayValue('3000'), '4000');
+    await fireEvent.changeText(screen.getByDisplayValue('3000'), '4000');
     expect(await screen.findByText('10% · 400 ₾')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('Бюджет месяца сохранён')).toBeTruthy();
@@ -210,7 +209,7 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
     await (
       await getDb()
     ).run("UPDATE plan_months SET locked_minor = 25000, locked_taken_minor = 5000 WHERE ym = '2026-10'");
-    act(() => emitTransactionsChanged());
+    await act(() => emitTransactionsChanged());
     await openBudget();
     expect(await screen.findByText('250 ₾')).toBeTruthy();
     expect(texts()).toEqual(
@@ -227,18 +226,21 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
 
   test("6.2.4 a new % in the settings: this month's 🔒 at once", async () => {
     await openSettings();
-    const slider = await waitFor(() =>
-      screen.UNSAFE_root.find(
-        (n: { props: { accessibilityRole?: string; accessibilityValue?: { text?: string } } }) =>
-          n.props.accessibilityRole === 'adjustable' && n.props.accessibilityValue?.text === '10%',
-      ),
-    );
-    act(() => {
-      fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    const slider = await waitFor(() => {
+      const [s] = screen.container.queryAll(
+        (n) =>
+          n.props.accessibilityRole === 'adjustable' &&
+          (n.props.accessibilityValue as { text?: string } | undefined)?.text === '10%',
+      );
+      if (!s) throw new Error('no 10% slider');
+      return s;
+    });
+    await act(async () => {
+      await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
     });
     expect(await screen.findByText('15% бюджета')).toBeTruthy();
     await waitFor(async () => expect(await month()).toMatchObject({ l: 45000, lp: 15 }));
-    backToTabs();
+    await backToTabs();
     await openBudget();
     expect(await screen.findByText('15% · 450 ₾')).toBeTruthy();
   });
@@ -249,13 +251,13 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
     // the second share's switch: % → the amount
     const amountTabs = screen.getAllByText('GEL');
     await tap(amountTabs[amountTabs.length - 1]);
-    fireEvent.changeText(screen.getByDisplayValue('300'), '250');
+    await fireEvent.changeText(screen.getByDisplayValue('300'), '250');
     expect(await screen.findByText('250 ₾ на траты вне плана — план их не займёт.')).toBeTruthy();
-    fireEvent.changeText(screen.getByDisplayValue('250'), '900');
+    await fireEvent.changeText(screen.getByDisplayValue('250'), '900');
     expect(
       await screen.findByText('Не помещается: свободно 540 ₾ — остальное занято планом и отложенным.'),
     ).toBeTruthy();
-    fireEvent.changeText(screen.getByDisplayValue('900'), '250');
+    await fireEvent.changeText(screen.getByDisplayValue('900'), '250');
     await tap('Сохранить');
     expect(await screen.findByText('Бюджет месяца сохранён')).toBeTruthy();
     expect(await month()).toMatchObject({ u: 25000 });
@@ -309,10 +311,10 @@ describe('6.3 the categories in the plan', () => {
     expect(after('В плане на сентябрь', 1)).toEqual(['600 ₾']);
     expect(after('В среднем в месяц (1 полный месяц)', 1)).toEqual(['≈ 500 ₾']);
     // more than what is free and 🔒 together
-    fireEvent.changeText(screen.getByDisplayValue('620'), '1300');
+    await fireEvent.changeText(screen.getByDisplayValue('620'), '1300');
     await tap('Сохранить');
     expect(await screen.findByText(/Больше бюджета месяца: можно запланировать до 860 ₾/)).toBeTruthy();
-    fireEvent.changeText(screen.getByDisplayValue('1300'), '700');
+    await fireEvent.changeText(screen.getByDisplayValue('1300'), '700');
     await tap('Раз в неделю · ≈ 158.06 ₾ в неделю');
     await tap('Сохранить');
     expect(await screen.findByText('План «🛒 Продукты» сохранён')).toBeTruthy();
@@ -397,7 +399,7 @@ describe('6.3 the categories in the plan', () => {
         'Как часто, дата списания и окончания — на странице категории. Сумма переходит в следующие месяцы.',
       ),
     ).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('0'), '20');
+    await fireEvent.changeText(screen.getByPlaceholderText('0'), '20');
     expect(await screen.findByText('9 раз в октябре — 180\u00a0₾')).toBeTruthy();
     await tap('Сохранить');
     expect((await screen.findAllByText('План «👕 Одежда» сохранён')).length).toBeGreaterThan(0);
@@ -438,7 +440,7 @@ describe('6.3 the categories in the plan', () => {
     await tap('Сохранить');
     // the amount in the plan's sheet that opens at once
     expect(await screen.findByText('Сумма за раз')).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('0'), '120');
+    await fireEvent.changeText(screen.getByPlaceholderText('0'), '120');
     await tap('Сохранить');
     expect(
       await screen.findByText(
@@ -470,7 +472,7 @@ describe('6.3 the categories in the plan', () => {
 
   test('more than is free, 🔒 has it: "Вычесть из сбережений?" — what is short taken from it', async () => {
     await openPlanOf('👕 Одежда');
-    fireEvent.changeText(await screen.findByDisplayValue('400'), '700');
+    await fireEvent.changeText(await screen.findByDisplayValue('400'), '700');
     await tap('Сохранить');
     expect(await screen.findByText('Вычесть из сбережений?')).toBeTruthy();
     expect(screen.getByText('Свободного не хватает 60 ₾ — их можно взять из сбережений.')).toBeTruthy();
@@ -483,7 +485,7 @@ describe('6.3 the categories in the plan', () => {
 
   test('"Отмена" on the question: nothing saved, the amount still open', async () => {
     await openPlanOf('👕 Одежда');
-    fireEvent.changeText(await screen.findByDisplayValue('400'), '700');
+    await fireEvent.changeText(await screen.findByDisplayValue('400'), '700');
     await tap('Сохранить');
     await screen.findByText('Вычесть из сбережений?');
     await tap('Отмена');
@@ -504,7 +506,7 @@ describe('6.3.12 a limit cut while the spending outside the plan is past its sha
     )?.c;
   const cut = async (to: string) => {
     await openPlanOf('☕️ Кафе и рестораны');
-    fireEvent.changeText(await screen.findByDisplayValue('310'), to);
+    await fireEvent.changeText(await screen.findByDisplayValue('310'), to);
     await tap('Сохранить');
   };
 
@@ -545,7 +547,7 @@ describe('6.3.12 a limit cut while the spending outside the plan is past its sha
     const Real = Object.getPrototypeOf(Date) as DateConstructor;
     const realNow = Real.now;
     await openPlanOf('☕️ Кафе и рестораны');
-    fireEvent.changeText(await screen.findByDisplayValue('310'), '200');
+    await fireEvent.changeText(await screen.findByDisplayValue('310'), '200');
     const spy = jest.spyOn(Real, 'now').mockImplementation(() => realNow.call(Real) + 17 * 86400000);
     try {
       await tap('Сохранить');
@@ -566,7 +568,7 @@ describe('6.3.2 adding to the plan, step by step', () => {
     ).run(
       "DELETE FROM plan_items WHERE ym = '2026-10' AND category_id = (SELECT id FROM categories WHERE name = 'Кафе и рестораны')",
     );
-    act(() => emitTransactionsChanged());
+    await act(() => emitTransactionsChanged());
     await tap('Добавить в план');
     expect(await screen.findByText('Шаг 1 из 2 · Категория')).toBeTruthy();
     expect(screen.getByText('Свободно: 550 ₾ · траты — за октябрь')).toBeTruthy();
@@ -591,7 +593,7 @@ describe('6.3.2 adding to the plan, step by step', () => {
     await tap('‹ Назад');
     expect(await screen.findByText('Шаг 1 из 2 · Категория')).toBeTruthy();
     await tap('Добавить в план: 🚕 Такси');
-    fireEvent.changeText(await screen.findByPlaceholderText('0'), '100');
+    await fireEvent.changeText(await screen.findByPlaceholderText('0'), '100');
     await tap('Добавить в план');
     expect(await screen.findByText('«🚕 Такси» добавлена в план')).toBeTruthy();
     expect(await item('Такси')).toMatchObject({ a: 10000 });
@@ -600,10 +602,10 @@ describe('6.3.2 adding to the plan, step by step', () => {
   test('more than is free: "Вычесть и добавить" takes it from 🔒; more than 🔒 too — refused', async () => {
     await tap('Добавить в план');
     await tap('Добавить в план: 🚕 Такси');
-    fireEvent.changeText(await screen.findByPlaceholderText('0'), '600');
+    await fireEvent.changeText(await screen.findByPlaceholderText('0'), '600');
     await tap('Добавить в план');
     expect(await screen.findByText(/Больше бюджета месяца: можно запланировать до 240 ₾/)).toBeTruthy();
-    fireEvent.changeText(screen.getByDisplayValue('600'), '300');
+    await fireEvent.changeText(screen.getByDisplayValue('600'), '300');
     await tap('Добавить в план');
     expect(await screen.findByText('Свободного не хватает 60 ₾ — их можно взять из сбережений.')).toBeTruthy();
     await tap('Вычесть и добавить');
@@ -622,7 +624,7 @@ describe('6.3.2a search in «Добавить в план»', () => {
 
   test('typing filters categories; group headers hidden; clear (×) restores full list', async () => {
     expect(screen.getByText('С тратами в октябре')).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'такс');
+    await fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'такс');
     expect(screen.queryByText('С тратами в октябре')).toBeNull();
     expect(screen.getByLabelText('Добавить в план: 🚕 Такси')).toBeTruthy();
     await tap('Очистить поиск');
@@ -630,7 +632,7 @@ describe('6.3.2a search in «Добавить в план»', () => {
   });
 
   test('no match shows «Не найдено.»', async () => {
-    fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'zzz');
+    await fireEvent.changeText(screen.getByPlaceholderText('Найти категорию'), 'zzz');
     expect(await screen.findByText('Не найдено.')).toBeTruthy();
   });
 });

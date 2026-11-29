@@ -12,7 +12,7 @@ import type { MigrationStep } from './step';
 
 export type { MigrationStep } from './step';
 
-// Each migration is a list of single statements (quick-sqlite executes one statement per call).
+// Each migration is a list of single statements (the device driver executes one statement per call).
 // Append new migrations to the end; never edit ones that have shipped.
 // PRAGMA user_version stores how many have been applied.
 export const MIGRATIONS: MigrationStep[][] = [

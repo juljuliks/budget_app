@@ -327,7 +327,7 @@
 
 ## Стек
 
-React Native 0.71 (TypeScript), react-native-quick-sqlite, notifee, react-navigation 6, react-hook-form. Kotlin —
+React Native 0.88 (TypeScript, новая архитектура), React 19, op-sqlite, notifee, react-navigation 7, react-hook-form. Kotlin —
 приём SMS (`SmsReceiver` + Headless JS), пушей банка (`BankPushListener`), чтение входящих для импорта, файлы
 резервной копии (`BackupModule`), версия сборки (`AppInfoModule`), скачивание и установка обновления (`update/AppUpdateModule`).
 
@@ -336,7 +336,7 @@ debug-ключом не обновит приложение на телефон�
 
 ## Запуск
 
-Нужны Node 20+ (в CI — 22), Android SDK и JDK 17 (Gradle 7.5 не работает с более новой Java).
+Нужны Node 22+, Android SDK и JDK 17 (Gradle 9.4).
 
 ```sh
 npm ci

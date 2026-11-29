@@ -1,0 +1,6 @@
+{
+  // For the Node scripts built with tsc (scripts/run_importer.js, create_rule.js, the demo database): CommonJS output.
+  // The app's own (tsconfig.json) resolves as Metro does and is never emitted.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "module": "CommonJS", "moduleResolution": "Node10", "customConditions": null }
+}

@@ -11,7 +11,9 @@ if [ "$1" = before ]; then
   sleep 3
   run_scheduled
   notified "Итоги $(date +%Y)" || { echo "no «Итоги года» notification" >&2; exit 1; }
-  notified "Отложено [0-9].*₾ за год · [0-9]+% бюджета" || { echo "its text is not as expected" >&2; exit 1; }
+  notified "Отложено [0-9].*₾ за год · [0-9]+% бюджета" || {
+    echo "its text is not as expected:" >&2; app_notifications | grep -E "android\.(title|text)" >&2; exit 1
+  }
   # the shade open for the flow (a swipe may not have it open yet when the tap comes: it lands on the app under it)
   $ADB shell cmd statusbar expand-notifications; sleep 2
 fi

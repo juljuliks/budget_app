@@ -1,4 +1,4 @@
-// Usage: npx tsc && node scripts/run_importer.js   (DB path: $BUDGET_DB_PATH or data/app.db)
+// Usage: npx tsc -p tsconfig.node.json && node scripts/run_importer.js   (DB path: $BUDGET_DB_PATH or data/app.db)
 const path = require('path');
 const { importFixtures } = require('../dist/src/importer/smsImporter');
 const { getDb, closeDb } = require('../dist/src/db');

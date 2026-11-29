@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/shared/ui/Button';
 import { CloseIcon, LockIcon } from '@/shared/ui/icons';
 import { colors } from '@/shared/theme/theme';
@@ -28,6 +29,8 @@ export type PinScreenProps = {
 /** A full-screen window for the PIN: over every sheet (a Modal shown later is on top). */
 export default function PinScreen({ visible, ...p }: PinScreenProps & { visible: boolean }) {
   const [pin, setPinText] = useState('');
+  // edge-to-edge: the window is under the status bar and over the navigation bar
+  const insets = useSafeAreaInsets();
   useEffect(() => {
     setPinText('');
   }, [p.resetKey, p.heading, visible]);
@@ -42,7 +45,7 @@ export default function PinScreen({ visible, ...p }: PinScreenProps & { visible:
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={() => p.onCancel?.()} statusBarTranslucent>
-      <View style={styles.screen}>
+      <View style={[styles.screen, { paddingTop: insets.top }]} testID={visible ? 'open-pin' : undefined}>
         {p.title ? (
           <View style={styles.header}>
             <TouchableOpacity
@@ -78,7 +81,7 @@ export default function PinScreen({ visible, ...p }: PinScreenProps & { visible:
           onBiometric={p.onBiometric}
           disabled={p.disabled}
         />
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: space[32] + insets.bottom }]}>
           {p.length === null ? (
             <Button title={NEXT} onPress={() => p.onSubmit(pin)} disabled={pin.length < MIN_PIN} />
           ) : null}
@@ -89,7 +92,7 @@ export default function PinScreen({ visible, ...p }: PinScreenProps & { visible:
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, paddingTop: StatusBar.currentHeight ?? 24 },
+  screen: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

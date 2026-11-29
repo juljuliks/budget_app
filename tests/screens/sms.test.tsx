@@ -6,8 +6,8 @@ import { getDb } from '../../src/db';
 import { ingestSms } from '../../src/ingest/ingest';
 import { autoCategory } from '../e2e/seeds';
 
-const sms = (body: string, minutesAgo = 0) =>
-  act(async () => {
+const sms = async (body: string, minutesAgo = 0) =>
+  await act(async () => {
     await ingestSms({ sender: 'TBC', body, timestamp: Date.now() - minutesAgo * 60000 });
   });
 const row = (text: string) => within(rowOf(text));

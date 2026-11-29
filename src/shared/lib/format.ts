@@ -27,7 +27,7 @@ export function dayKey(unixSeconds: number): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-// Hand-rolled: Hermes on RN 0.71 has limited Intl support
+// Hand-rolled: Hermes had limited Intl support (RN 0.71); the same text in Jest and on the phone
 export function formatDay(unixSeconds: number, now = new Date()): string {
   const d = new Date(unixSeconds * 1000);
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();

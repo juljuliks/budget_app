@@ -30,10 +30,5 @@ class MainActivity : ReactActivity() {
     }
 
     override fun createReactActivityDelegate(): ReactActivityDelegate =
-        DefaultReactActivityDelegate(
-            this,
-            mainComponentName,
-            DefaultNewArchitectureEntryPoint.fabricEnabled,
-            DefaultNewArchitectureEntryPoint.concurrentReactEnabled
-        )
+        DefaultReactActivityDelegate(this, mainComponentName, DefaultNewArchitectureEntryPoint.fabricEnabled)
 }

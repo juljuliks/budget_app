@@ -72,7 +72,7 @@ describe('5.8 Динамика трат', () => {
     expect(await screen.findByText(/^вт: 50.₾ · обычно /)).toBeTruthy();
     await tap('пт');
     expect(await screen.findByText(/^пт: ещё впереди · обычно /)).toBeTruthy();
-    back();
+    await back();
     expect(await screen.findByText('Больше обычного')).toBeTruthy();
   });
 

@@ -21,7 +21,7 @@ const shown = () =>
     nb(n.body),
     (n.android?.actions ?? []).map((a: { title: string }) => a.title),
   ]);
-const sms = (body: string) => act(() => SmsBackgroundTask({ sender: 'TBC', body, timestamp: Date.now() }));
+const sms = async (body: string) => await act(() => SmsBackgroundTask({ sender: 'TBC', body, timestamp: Date.now() }));
 const today = '15/10/2026 11:30';
 
 beforeEach(() => jest.clearAllMocks());

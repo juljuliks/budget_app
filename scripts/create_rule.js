@@ -1,4 +1,4 @@
-// Usage: npx tsc && node scripts/create_rule.js exact "MC GOLD" 11 --backfill
+// Usage: npx tsc -p tsconfig.node.json && node scripts/create_rule.js exact "MC GOLD" 11 --backfill
 const { createRule, backfillRule } = require('../dist/src/categorize');
 const { closeDb } = require('../dist/src/db');
 

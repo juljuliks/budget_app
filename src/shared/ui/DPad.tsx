@@ -14,8 +14,6 @@ type Props = {
   buttons: Point[];
   /** the button under the finger: grows, filled */
   hover: number | null;
-  /** how far down the overlay's points are drawn (under the status bar) */
-  top: number;
   onPress: (i: number) => void;
 };
 
@@ -34,8 +32,8 @@ const GROW = 1.15;
  * plate of the cross's shape; each label outside, beyond its button. The one under the finger grows and fills; a tap
  * picks one.
  */
-export default function DPad({ actions, buttons, hover, top, onPress }: Props) {
-  const c = { x: buttons[1].x, y: buttons[0].y + top };
+export default function DPad({ actions, buttons, hover, onPress }: Props) {
+  const c = { x: buttons[1].x, y: buttons[0].y };
   return (
     <>
       {/* the plate: one cross-shaped outline, its arms' ends round */}
@@ -69,7 +67,7 @@ export default function DPad({ actions, buttons, hover, top, onPress }: Props) {
             accessibilityLabel={actions[i].label}
             style={[
               styles.circle,
-              { left: b.x - r, top: b.y + top - r, width: r * 2, height: r * 2, borderRadius: r },
+              { left: b.x - r, top: b.y - r, width: r * 2, height: r * 2, borderRadius: r },
               on && styles.circleOn,
             ]}
           >
@@ -83,7 +81,7 @@ export default function DPad({ actions, buttons, hover, top, onPress }: Props) {
           <Text
             key={`l-${actions[i].key}`}
             numberOfLines={1}
-            style={[styles.label, hover === i && styles.labelOn, labelAt(i, b, top)]}
+            style={[styles.label, hover === i && styles.labelOn, labelAt(i, b)]}
           >
             {actions[i].label}
           </Text>
@@ -94,8 +92,8 @@ export default function DPad({ actions, buttons, hover, top, onPress }: Props) {
 }
 
 /** a label beyond its button: left of the left one, over the top one, right of the right one, under the bottom one */
-function labelAt(i: number, b: Point, top: number) {
-  const y = b.y + top;
+function labelAt(i: number, b: Point) {
+  const y = b.y;
   const d = R + LABEL_GAP;
   if (i === 0) return { left: b.x - d - LABEL_W, top: y - LABEL_H / 2, width: LABEL_W, textAlign: 'right' as const };
   if (i === 2) return { left: b.x + d, top: y - LABEL_H / 2, width: LABEL_W, textAlign: 'left' as const };

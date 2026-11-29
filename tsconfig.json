@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2020",
-    "module": "CommonJS",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // RN 0.88 types are in its package exports, under the "react-native" condition
+    "customConditions": ["react-native"],
     "strict": true,
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,

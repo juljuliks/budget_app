@@ -1,6 +1,12 @@
-import { createNavigationContainerRef, NavigationState, StackActions, useNavigation } from '@react-navigation/native';
+import {
+  CommonActions,
+  createNavigationContainerRef,
+  NavigationState,
+  NavigatorScreenParams,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { DayRange } from '../lib/dateRange';
 
 export type TabParamList = {
@@ -36,7 +42,8 @@ type BackTarget =
 
 /** Screens pushed over the tab bar. */
 export type RootStackParamList = {
-  Main: undefined;
+  /** the tabs; a tab (and its params) named inside: `navigate('Main', { screen: 'Transactions', params })` */
+  Main: NavigatorScreenParams<TabParamList> | undefined;
   /** the settings (⋮ in the tab headers) */
   Settings: undefined;
   Categories: undefined;
@@ -79,14 +86,13 @@ export function useRootNavigation() {
  * (the month of the stats / history row), with a back button.
  */
 export function useOpenCategoryTransactions() {
-  const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
+  // from a tab or from a page over them (the history): the tab named inside «Main» — react-navigation 7 no longer finds
+  // a nested navigator's screen by its name alone
+  const navigation = useRootNavigation();
   return (categoryId: number | null, range?: DayRange, kinds?: string[]) =>
-    navigation.navigate('Transactions', {
-      category: categoryId ?? 'none',
-      range,
-      kinds,
-      nonce: Date.now(),
-      from: 'Stats',
+    navigation.navigate('Main', {
+      screen: 'Transactions',
+      params: { category: categoryId ?? 'none', range, kinds, nonce: Date.now(), from: 'Stats' },
     });
 }
 
@@ -103,8 +109,7 @@ export function navigateWhenReady(route: Route, push = false) {
     return;
   }
   if (push) navigationRef.dispatch(StackActions.push(route.name, route.params));
-  // `as never`: TS can't narrow the name/params union against navigate's overloads
-  else navigationRef.navigate(route as never);
+  else navigationRef.dispatch(CommonActions.navigate(route.name, route.params));
 }
 
 /** Called from NavigationContainer.onReady and when the app returns to the foreground. */
@@ -147,7 +152,8 @@ export function showOperationsFrom(filter: {
 
 /** The pages over the tabs now, to put back on «назад» from a tab a page opened (backToPages). */
 export function rememberPages() {
-  left.push(navigationRef.getRootState());
+  const state = navigationRef.getRootState();
+  if (state) left.push(state);
 }
 
 /** Back from the operations a page's link opened: those pages again; false — there were none. */

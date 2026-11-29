@@ -47,7 +47,7 @@ test('2.7.2–2.7.3: without a category — "Сменить", search, the mercha
   await tap('GLOVO');
   expect(await screen.findByText('⚪️ Без категории')).toBeTruthy();
   await tap('#tx-category');
-  fireEvent.changeText(await screen.findByPlaceholderText('Найти категорию'), 'кафе');
+  await fireEvent.changeText(await screen.findByPlaceholderText('Найти категорию'), 'кафе');
   await tap('☕️ Кафе и рестораны');
   expect(await screen.findByText('Категория «☕️ Кафе и рестораны» назначена')).toBeTruthy();
   expect(screen.getByText('Удалить операцию')).toBeTruthy();
@@ -146,7 +146,10 @@ test('2.7.8: a deposit: in "Пополнение счёта", first; then the tr
   expect(await screen.findByTestId('tx-category')).toBeTruthy();
   expect(screen.getByText('💳 Пополнение счёта')).toBeTruthy();
   await tap('#tx-category');
-  expect(await screen.findByText('💳 Пополнение счёта')).toBeTruthy();
+  // in the picker over the page (the page's field says it too)
+  const sheets = await screen.findAllByTestId('open-sheet');
+  const picker = sheets[sheets.length - 1];
+  expect(within(picker).getByText('💳 Пополнение счёта')).toBeTruthy();
   const all = texts();
   expect(all.indexOf('💳 Пополнение счёта')).toBeLessThan(all.indexOf('👩 Маме'));
   expect(all.indexOf('Переводы')).toBeLessThan(all.indexOf('👩 Маме'));
@@ -159,10 +162,10 @@ test('2.7.9: the amount and its currency', async () => {
   await tap('Изменить сумму');
   expect(await screen.findByText('Сумма')).toBeTruthy();
   const input = screen.getByDisplayValue('30');
-  fireEvent.changeText(input, 'abc');
+  await fireEvent.changeText(input, 'abc');
   await tap('Сохранить');
   expect(await screen.findByText(/Введите сумму, например 1500 или 12\.50/)).toBeTruthy();
-  fireEvent.changeText(input, '42,5');
+  await fireEvent.changeText(input, '42,5');
   await tap('Сохранить');
   expect(await screen.findByText('Сумма изменена')).toBeTruthy();
   await waitFor(async () => expect((await opsOf('SPAR'))[0]).toMatchObject({ a: 4250, cur: 'GEL' }));
@@ -171,13 +174,13 @@ test('2.7.9: the amount and its currency', async () => {
 test('2.7.10: a note — added, shown, found, removed', async () => {
   await tap('SPAR');
   await tap('＋ Добавить описание');
-  fireEvent.changeText(await screen.findByPlaceholderText('Например, подарок маме'), 'к празднику');
+  await fireEvent.changeText(await screen.findByPlaceholderText('Например, подарок маме'), 'к празднику');
   await tap('Сохранить');
   expect(await screen.findByText('Описание сохранено')).toBeTruthy();
   expect(await screen.findByText('к празднику')).toBeTruthy();
   expect((await opsOf('SPAR'))[0].note).toBe('к празднику');
   await tap('Изменить описание');
-  fireEvent.changeText(screen.getByDisplayValue('к празднику'), '');
+  await fireEvent.changeText(screen.getByDisplayValue('к празднику'), '');
   await tap('Сохранить');
   expect(await screen.findByText('Описание удалено')).toBeTruthy();
   expect((await opsOf('SPAR'))[0].note).toBeNull();
@@ -194,7 +197,7 @@ test('2.7.11: the merchant\'s name opens its page over the operation\'s; its ope
   expect(await screen.findByText('Удалить мерчанта')).toBeTruthy();
   expect(screen.queryByDisplayValue('SPAR')).toBeNull();
   // under the merchant's page — the operation's
-  back();
+  await back();
   expect(await screen.findByText('Удалить операцию')).toBeTruthy();
 });
 
@@ -277,7 +280,7 @@ test("2.7.6: a refund of such a merchant offers its categories; the pick stays t
   await mixedGlovo();
   await buy('GLOVO', 4, at(0, 10), null, { kind: 'refund' });
   // the list was already open: search reloads it and brings the refund in
-  fireEvent.changeText(screen.getByPlaceholderText('Поиск: мерчант, описание, сумма…'), 'GLOVO');
+  await fireEvent.changeText(screen.getByPlaceholderText('Поиск: мерчант, описание, сумма…'), 'GLOVO');
   await tap('Возврат · GLOVO');
   expect(
     await screen.findByText(/^Основная — «.+»: новые операции получают её, если в уведомлении не выбрать другую\.$/),
@@ -328,9 +331,9 @@ describe('2.7.16 split between categories', () => {
     await tap('+ Ещё категория');
     expect(await screen.findByText('Выбрано: 2')).toBeTruthy();
     await tap('Готово');
-    fireEvent.changeText(await screen.findByLabelText('Сумма: 👕 Одежда'), '42');
+    await fireEvent.changeText(await screen.findByLabelText('Сумма: 👕 Одежда'), '42');
     expect(await screen.findByText('Части больше суммы операции на 12.00\u00a0₾')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Сумма: 👕 Одежда'), '12');
+    await fireEvent.changeText(screen.getByLabelText('Сумма: 👕 Одежда'), '12');
     expect(await screen.findByText('18.00\u00a0₾')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('Разделена · 2 категории')).toBeTruthy();
@@ -378,7 +381,7 @@ describe('2.7.17 the type of money that came in', () => {
     await longPress('🛒 Продукты');
     await tap('👕 Одежда');
     await tap('Готово');
-    fireEvent.changeText(await screen.findByLabelText('Сумма: 🛒 Продукты'), '2');
+    await fireEvent.changeText(await screen.findByLabelText('Сумма: 🛒 Продукты'), '2');
     await tap('Сохранить');
     expect(await screen.findByText('Разделена · 2 категории')).toBeTruthy();
     await tap('Сменить тип');
@@ -405,13 +408,13 @@ test('2.7.18: «Покупка» — «Обдуманная» / «Импульс
   expect(screen.queryByText('Импульсивная')).toBeNull();
   await tap('#tx-category-open');
   expect(await screen.findByText('Спрашивать в операциях категории, была ли покупка импульсивной.')).toBeTruthy();
-  toggleSwitch(true, 'Импульсивные покупки');
+  await toggleSwitch(true, 'Импульсивные покупки');
   expect(
     await screen.findByText(
       'В операциях категории — «Обдуманная» или «Импульсивная», у импульсивной — «Что подтолкнуло?». Итоги — в отчёте за месяц и в «Динамике трат».',
     ),
   ).toBeTruthy();
-  back();
+  await back();
   expect(await screen.findByText('Импульсивная')).toBeTruthy();
   expect(screen.queryByText('Что подтолкнуло?')).toBeNull();
   await tap('Импульсивная');
@@ -465,8 +468,8 @@ test('2.7.18: «Покупка» — «Обдуманная» / «Импульс
   // off: the answer given stays, with its question
   await tap('#tx-category-open');
   await screen.findByText('Импульсивные покупки');
-  toggleSwitch(false, 'Импульсивные покупки');
+  await toggleSwitch(false, 'Импульсивные покупки');
   expect(await screen.findByText('Спрашивать в операциях категории, была ли покупка импульсивной.')).toBeTruthy();
-  back();
+  await back();
   expect(await screen.findByText('Импульсивная')).toBeTruthy();
 });

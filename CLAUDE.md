@@ -1,6 +1,6 @@
 # Budget — заметки для Claude
 
-Личный бюджет на Android: React Native 0.71 + TypeScript, SQLite на устройстве, notifee, react-navigation; Kotlin —
+Личный бюджет на Android: React Native 0.88 (новая архитектура) + TypeScript, SQLite на устройстве, notifee, react-navigation; Kotlin —
 приём SMS и пушей банка TBC. Описание и карта папок — [README.md](README.md), термины интерфейса — [GLOSSARY.md](GLOSSARY.md).
 
 ## Правила работы

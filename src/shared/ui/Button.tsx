@@ -73,7 +73,7 @@ export default function Button({
   const small = size === 'small';
   // a bordered one loses a point of padding to its border: as tall as a filled one
   const bordered = variant !== 'primary';
-  const textColor = StyleSheet.flatten(text).color as string;
+  const textColor = StyleSheet.flatten(text)?.color as string;
   return (
     <TouchableOpacity
       style={[

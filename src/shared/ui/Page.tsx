@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/theme';
 import { space } from '../theme/tokens';
 
@@ -17,17 +18,19 @@ type Props = {
  * at the bottom of the screen. Forms and steps over it are sheets.
  */
 export default function Page({ children, footer, contentStyle, scrollEnabled = true }: Props) {
+  // edge-to-edge: the system's navigation bar is over the page's bottom
+  const bottom = useSafeAreaInsets().bottom;
   return (
     <View style={styles.page}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, contentStyle]}
+        contentContainerStyle={[styles.content, !footer && { paddingBottom: space[16] + bottom }, contentStyle]}
         keyboardShouldPersistTaps="handled"
         scrollEnabled={scrollEnabled}
       >
         {children}
       </ScrollView>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? <View style={[styles.footer, { paddingBottom: space[16] + bottom }]}>{footer}</View> : null}
     </View>
   );
 }

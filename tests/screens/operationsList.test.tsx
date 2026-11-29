@@ -54,7 +54,7 @@ test('2.1.6: unread ones in the badge; opening one marks it read', async () => {
     expect(r?.seen).toBe(1);
   });
   // back from its page to the list
-  backToTabs();
+  await backToTabs();
   await waitFor(() => expect(screen.getByText('1')).toBeTruthy());
 });
 
@@ -114,8 +114,8 @@ test("2.1.10: grouped by category, a split operation is in each of its parts' gr
 test('2.1.11 «＋» hides while scrolling down, back on scrolling up and with a new filter', async () => {
   await openApp(ops);
   await screen.findByText('SPAR');
-  const at = (y: number) =>
-    fireEvent.scroll(screen.getByTestId('operations-list'), {
+  const at = async (y: number) =>
+    await fireEvent.scroll(screen.getByTestId('operations-list'), {
       nativeEvent: {
         contentOffset: { y },
         contentSize: { height: 3000, width: 400 },
@@ -123,12 +123,12 @@ test('2.1.11 «＋» hides while scrolling down, back on scrolling up and with a
       },
     });
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
-  at(300);
+  await at(300);
   expect(screen.queryByLabelText('Добавить операцию')).toBeNull();
-  at(100);
+  await at(100);
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
-  at(400);
+  await at(400);
   expect(screen.queryByLabelText('Добавить операцию')).toBeNull();
-  fireEvent.changeText(screen.getByPlaceholderText(/./), 'spar');
+  await fireEvent.changeText(screen.getByPlaceholderText(/./), 'spar');
   expect(await screen.findByLabelText('Добавить операцию')).toBeTruthy();
 });

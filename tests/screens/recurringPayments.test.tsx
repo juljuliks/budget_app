@@ -63,7 +63,7 @@ describe('6.6 subscriptions', () => {
     // its last charge on the 10th plus a month
     expect(await screen.findByText(/^10 ноября 2026/)).toBeTruthy();
     expect(screen.getByText(`В план октября +30${N}₾`)).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Название'), 'Netflix');
+    await fireEvent.changeText(screen.getByLabelText('Название'), 'Netflix');
     await tap('Сохранить');
     expect(await screen.findByText('Netflix — следующее списание 10 ноября')).toBeTruthy();
     expect(await subs()).toEqual([
@@ -320,7 +320,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
   async function saveBack() {
     await tap('Сохранить');
     expect(await screen.findByText(/— следующее списание/)).toBeTruthy();
-    back();
+    await back();
   }
 
   test('a category with "Подписки": "Выбрать мерчанта" — its page; its merchant made a subscription, then it is counted', async () => {
@@ -458,7 +458,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     expect(await screen.findByText('План «🏠 Дом и коммуналка» сохранён')).toBeTruthy();
     expect(await screen.findByText('каждый месяц')).toBeTruthy();
     expect(screen.queryByText('‹ Назад')).toBeNull();
-    back();
+    await back();
     const db = await getDb();
     expect(await db.get('SELECT merchant_key, amount_minor, due FROM recurring_payments')).toEqual({
       merchant_key: null,
@@ -472,7 +472,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await waitFor(() => expect(screen.getAllByText('каждый месяц')).toHaveLength(1));
     expect(screen.queryByText('каждый месяц · без даты')).toBeNull();
     // November: with the same amount
-    backToTabs();
+    await backToTabs();
     await openNextMonth();
     await waitFor(async () =>
       expect(await db.get(`SELECT limit_minor FROM plan_items WHERE ym = '2026-11' AND category_id = ${home}`)).toEqual(
@@ -490,14 +490,14 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await tap('Настроить');
     // the first: "Дата списания" (then "Дата окончания")
     await act(async () => {
-      fireEvent.press((await screen.findAllByLabelText('Выбрать дату'))[0]);
+      await fireEvent.press((await screen.findAllByLabelText('Выбрать дату'))[0]);
     });
     await tap('#day-2026-10-20');
     await tap('Выбрать');
     expect(await screen.findByText('Сумма — в плане месяца, списание — в этот день каждого месяца.')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('План «🏠 Дом и коммуналка» сохранён')).toBeTruthy();
-    back();
+    await back();
     const db = await getDb();
     await waitFor(async () =>
       expect(await db.get('SELECT amount_minor, due FROM recurring_payments')).toEqual({
@@ -525,7 +525,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await waitFor(async () =>
       expect(await db.get('SELECT due FROM recurring_payments')).toEqual({ due: '2026-10-20' }),
     );
-    backToTabs();
+    await backToTabs();
     // on the stats' bar: its day; paid already (the rent of the 3rd covers it — paid early counts)
     expect(await screen.findByLabelText('Дом и коммуналка, 20 окт, оплачен')).toBeTruthy();
   });
@@ -536,7 +536,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await pickRent();
     await saveBack();
     expect(await screen.findByText('каждый месяц · следующее 3 ноя')).toBeTruthy();
-    backToTabs();
+    await backToTabs();
     await openNextMonth();
     expect(await screen.findByText('каждый месяц · 3 ноя')).toBeTruthy();
     // the subscription's sheet gone (it closes animated)
@@ -589,7 +589,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await tap(await screen.findByText('Выбрать мерчанта'));
     await tap('Подписка: ZARA');
     expect(await screen.findByText('👕 Подписка «ZARA»')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Сумма'), amount);
+    await fireEvent.changeText(screen.getByLabelText('Сумма'), amount);
     await tap('Сохранить');
   }
 
@@ -714,7 +714,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         ).get("SELECT period_months, period_unit, due FROM recurring_payments WHERE merchant_key = 'RENT'"),
       ).toEqual({ period_months: 1, period_unit: 'week', due: '2026-10-17' }),
     );
-    back();
+    await back();
     // its row: the first charge not paid yet
     expect(await screen.findByText('каждую неделю · 17 окт, через 2 дня')).toBeTruthy();
     // October: the 3rd (paid), the 17th, 24th, 31st — 4 × 800 ₾
@@ -955,7 +955,7 @@ describe('6.6 subscriptions on the operations', () => {
     // the operation stays: its subscription, not the list behind it
     expect(await screen.findByText('SPOTIFY · каждый месяц')).toBeTruthy();
     expect(screen.getByText('Удалить операцию')).toBeTruthy();
-    back();
+    await back();
     expect(await screen.findByText(' каждый месяц')).toBeTruthy();
   });
 

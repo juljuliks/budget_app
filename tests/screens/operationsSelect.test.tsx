@@ -202,8 +202,8 @@ test('2.6: «Зажмите операцию — …» until a long press select
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
   // remembered: not back after the selection, nor after the app is opened again
   expect(screen.queryByText(HINT)).toBeNull();
-  screen.unmount();
-  render(<App />);
+  await screen.unmount();
+  await render(<App />);
   expect(await screen.findByText('SPAR')).toBeTruthy();
   expect(screen.queryByText(HINT)).toBeNull();
 });

@@ -148,19 +148,19 @@ describe('5.1 a month', () => {
   });
 
   test("the rows: limits with what's left and the limit per rhythm, overspends, obligatory payments", async () => {
-    // at the right what is left, under the bar what was spent of the plan (a nested text is listed again on its own)
+    // at the right what is left, under the bar what was spent of the plan; then today's line
     expect(block('🛒 Продукты')).toEqual([
       '🛒 Продукты',
       '305 из 620 ₾ · лимит ≈ 20 ₾ в день',
-      ' · лимит ≈ 20 ₾ в день',
       '315 ₾',
       'осталось',
+      'Сегодня перерасход 5 ₾',
     ]);
     expect(within(rowOf('🛒 Продукты')).getByText('Сегодня перерасход 5 ₾')).toBeTruthy();
     // the week's limit rebalanced on what's left of the month: (310 − 40) / 20 days × 7
     expect(block('☕️ Кафе и рестораны').slice(1, 2)).toEqual(['90 из 310 ₾ · лимит 94.50 ₾ в неделю']);
     // ⓘ after it: why it moved
-    fireEvent.press(within(rowOf('☕️ Кафе и рестораны')).getByLabelText('Почему лимит изменился'));
+    await fireEvent.press(within(rowOf('☕️ Кафе и рестораны')).getByLabelText('Почему лимит изменился'));
     expect(await screen.findByText('Почему лимит изменился')).toBeTruthy();
     expect(screen.getByText(/^По плану — 70 ₾ в неделю: 310 ₾ на 31 день\./)).toBeTruthy();
     expect(within(rowOf('☕️ Кафе и рестораны')).getByText('220 ₾')).toBeTruthy();
@@ -189,7 +189,7 @@ describe('5.1 a month', () => {
   });
 
   test("5.1.12 a tap on a category: no buttons, nowhere to go; its long press's «Операции» — its operations of the month; back returns", async () => {
-    fireEvent.press((await screen.findAllByText('👕 Одежда')).slice(-1)[0], {
+    await fireEvent.press((await screen.findAllByText('👕 Одежда')).slice(-1)[0], {
       nativeEvent: { pageX: 200, pageY: 500 },
     });
     expect(screen.queryByLabelText('Динамика')).toBeNull();
@@ -210,13 +210,13 @@ describe('5.1 a month', () => {
 
   test('5.1.20 a long press: «Операции», «В план» (an unplanned one), «Динамика» over the finger; «В план» offers what it spent', async () => {
     expect(screen.getByText('Зажмите категорию — операции, план, динамика, категория')).toBeTruthy();
-    fireEvent(await screen.findByText('🚕 Такси'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+    await fireEvent(await screen.findByText('🚕 Такси'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
     expect(await screen.findByLabelText('Операции')).toBeTruthy();
     expect(screen.getByLabelText('Динамика')).toBeTruthy();
     // released in place: the buttons stay for a tap
-    fireEvent(screen.getByText('🚕 Такси'), 'touchEnd');
+    await fireEvent(screen.getByText('🚕 Такси'), 'touchEnd');
     expect(screen.getByLabelText('Категория')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('В план'));
+    await fireEvent.press(screen.getByLabelText('В план'));
     expect(await screen.findByDisplayValue('60')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('План «🚕 Такси» сохранён')).toBeTruthy();
@@ -225,26 +225,30 @@ describe('5.1 a month', () => {
   });
 
   test('5.1.20 «Категория»: its page', async () => {
-    fireEvent(await screen.findByText('🚕 Такси'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
-    fireEvent(screen.getByText('🚕 Такси'), 'touchEnd');
-    fireEvent.press(await screen.findByLabelText('Категория'));
+    await fireEvent(await screen.findByText('🚕 Такси'), 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+    await fireEvent(screen.getByText('🚕 Такси'), 'touchEnd');
+    await fireEvent.press(await screen.findByLabelText('Категория'));
     expect(await screen.findByText('В плане')).toBeTruthy();
   });
 
   test("5.1.20 the finger moved onto «Динамика» and released: its dynamics; moved away — nothing; TalkBack — the row's actions", async () => {
     const row = await screen.findByText('🚕 Такси');
     // away from the buttons: closed, nothing opened
-    fireEvent(row, 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
-    fireEvent(row, 'touchMove', { nativeEvent: { pageX: 330, pageY: 650 } });
-    fireEvent(row, 'touchEnd');
+    await fireEvent(row, 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+    await fireEvent(row, 'touchMove', { nativeEvent: { pageX: 330, pageY: 650 } });
+    await fireEvent(row, 'touchEnd');
     await waitFor(() => expect(screen.queryByLabelText('Динамика')).toBeNull());
     // a cross close around the finger: «Операции» left, «В план» up, «Категория» right, «Динамика» down
-    fireEvent(row, 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
-    fireEvent(row, 'touchMove', { nativeEvent: { pageX: 200, pageY: 548 } });
-    fireEvent(row, 'touchEnd');
+    await fireEvent(row, 'longPress', { nativeEvent: { pageX: 200, pageY: 500 } });
+    await fireEvent(row, 'touchMove', { nativeEvent: { pageX: 200, pageY: 548 } });
+    await fireEvent(row, 'touchEnd');
     expect(await screen.findByText('Нажмите на столбик — сумма месяца')).toBeTruthy();
-    back();
-    fireEvent(await screen.findByText('🚕 Такси'), 'accessibilityAction', { nativeEvent: { actionName: 'spending' } });
+    await back();
+    // on the row (the pressable with the actions), not on its text: the action doesn't bubble
+    await screen.findByText('🚕 Такси');
+    await fireEvent(rowOf('🚕 Такси'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'spending' },
+    });
     expect(await screen.findByText('Категория · 1')).toBeTruthy();
   });
 
@@ -282,7 +286,7 @@ describe('5.1 a month', () => {
   test("no «Изменить план ›»: the donut's «из … ₾» and a tap in its hole open the budget sheet, as a long press on «Отложить сразу» does", async () => {
     expect(screen.queryByText('Изменить план ›')).toBeNull();
     expect(await screen.findByText(/^из 2 460.₾$/)).toBeTruthy();
-    tapDonutCenter();
+    await tapDonutCenter();
     expect(await screen.findByText('Бюджет месяца')).toBeTruthy();
     await tap('Отмена');
     await waitFor(() => expect(screen.queryByText('Бюджет месяца')).toBeNull());
@@ -327,15 +331,15 @@ describe('5.1 a month', () => {
   test("5.1.22 «Зажмите категорию — …»: gone once a long press's button is used", async () => {
     expect(screen.getByText('Зажмите категорию — операции, план, динамика, категория')).toBeTruthy();
     await pressAction('🛒 Продукты', 'Операции');
-    back();
+    await back();
     await screen.findByText(/^из 2.460.₾$/);
     expect(screen.queryByText('Зажмите категорию — операции, план, динамика, категория')).toBeNull();
   });
 
   test('5.1.23 «＋» hides while scrolling down, back on scrolling up', async () => {
     const list = screen.getByTestId('month-stats');
-    const at = (y: number) =>
-      fireEvent.scroll(list, {
+    const at = async (y: number) =>
+      await fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { y },
           contentSize: { height: 3000, width: 400 },
@@ -343,9 +347,9 @@ describe('5.1 a month', () => {
         },
       });
     expect(screen.getByLabelText('Добавить в план')).toBeTruthy();
-    at(300);
+    await at(300);
     expect(screen.queryByLabelText('Добавить в план')).toBeNull();
-    at(100);
+    await at(100);
     expect(screen.getByLabelText('Добавить в план')).toBeTruthy();
   });
 });
@@ -496,7 +500,7 @@ describe('5.4–5.6 hidden amounts, the currency, the warning', () => {
       ]);
     await openMenu('Настройки');
     await tap('$ USD');
-    backToTabs();
+    await backToTabs();
     await act(() => new Promise((r) => setTimeout(r, 100)));
     expect(await screen.findByText(/^из 984.\$$/)).toBeTruthy();
     expect(await getSetting('display_currency')).toBe('USD');
@@ -573,7 +577,7 @@ describe("5.5.4 a plan in another currency: in it, whatever the stats' currency"
     });
     await openMenu('Настройки');
     await tap('$ USD');
-    backToTabs();
+    await backToTabs();
     await tap('Статистика');
     expect(await screen.findByText('410 / 540\u00a0₾ · 76%')).toBeTruthy();
   });
@@ -583,8 +587,8 @@ describe('5.6 the warnings about the locked savings', () => {
   // budget 3 000, 300 locked: 2 700 may be spent; 2 010 spent
   beforeEach(openStats);
   /** spent now on Продукты, the open screens told */
-  const spend = (lari: number) =>
-    act(async () => {
+  const spend = async (lari: number) =>
+    await act(async () => {
       const c = (await (await getDb()).get<{ id: number }>("SELECT id FROM categories WHERE name = 'Продукты'"))!.id;
       await buy('SPAR', lari, Math.floor(Date.now() / 1000) - 60, c);
       emitTransactionsChanged();

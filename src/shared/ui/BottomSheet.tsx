@@ -19,10 +19,14 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/theme';
-import { SHEET_INSET, ToastHost } from './toast';
+import { ToastHost } from './toast';
 import TextLink from './TextLink';
 import { font, radius, space, weight } from '../theme/tokens';
+
+/** the curve as a plain function (RN's Easing methods aren't bound) */
+const cubic = (t: number) => Easing.cubic(t);
 
 type Props = {
   visible: boolean;
@@ -96,12 +100,33 @@ const DRAG_CLOSE = 100;
 const FLICK_VY = 0.8;
 
 /**
+ * The keyboard's height while it is open (0 — closed), listened to while `on`: the sheet stands on it. Measured by
+ * hand: KeyboardAvoidingView in a Modal kept its padding after the keyboard closed, and the sheet hung above the bottom
+ * of the screen.
+ */
+function useKeyboardHeight(on: boolean) {
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    if (!on) return undefined;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+      setKeyboard(0);
+    };
+  }, [on]);
+  return keyboard;
+}
+
+/**
  * Every dialog of the app: a sheet sliding up from the bottom. The dimmed backdrop only fades in place (the
  * Modal itself isn't animated: with animationType="slide" the backdrop would slide up with the sheet). Closed by
  * tapping the backdrop, the back button or swiping the sheet down; it stays mounted until the closing animation ends.
  */
 export default function BottomSheet({ visible, onClose, title, onTitlePress, headerRight, children, style }: Props) {
   const [mounted, setMounted] = useState(visible);
+  const bottom = useSafeAreaInsets().bottom;
   const progress = useRef(new Animated.Value(0)).current;
   const [height, setHeight] = useState(800);
   // how far the sheet is dragged down by a swipe (0 = in place)
@@ -143,14 +168,14 @@ export default function BottomSheet({ visible, onClose, title, onTitlePress, hea
       Animated.timing(progress, {
         toValue: 1,
         duration: OPEN_MS,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.out(cubic),
         useNativeDriver: true,
       }).start();
     } else {
       Animated.timing(progress, {
         toValue: 0,
         duration: CLOSE_MS,
-        easing: Easing.in(Easing.cubic),
+        easing: Easing.in(cubic),
         useNativeDriver: true,
       }).start(({ finished }) => {
         if (finished) setMounted(false);
@@ -158,24 +183,20 @@ export default function BottomSheet({ visible, onClose, title, onTitlePress, hea
     }
   }, [visible, progress, drag]);
 
-  // the keyboard's height while it is open: the sheet stands on it. Measured by hand: KeyboardAvoidingView in a
-  // Modal kept its padding after the keyboard closed, and the sheet hung above the bottom of the screen
-  const [keyboard, setKeyboard] = useState(0);
-  useEffect(() => {
-    if (!mounted) return undefined;
-    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
-    return () => {
-      show.remove();
-      hide.remove();
-      setKeyboard(0);
-    };
-  }, [mounted]);
+  const keyboard = useKeyboardHeight(mounted);
 
   const translateY = Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), drag);
 
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal
+      visible={mounted}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      // open, not sliding away: what the screen tests look in, its toasts too (tests/screens/app.tsx)
+      testID={visible ? 'open-sheet' : undefined}
+    >
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
         {/* eslint-disable-next-line app/icon-touchable-hit-slop -- the backdrop: the whole screen */}
         <Pressable
@@ -188,7 +209,13 @@ export default function BottomSheet({ visible, onClose, title, onTitlePress, hea
       {/* the sheet rises above the keyboard */}
       <View style={[styles.wrap, { paddingBottom: keyboard }]} pointerEvents="box-none">
         <Animated.View
-          style={[styles.sheet, style, { transform: [{ translateY }] }]}
+          // edge-to-edge: above the system's navigation bar (the keyboard, when up, is above it already)
+          style={[
+            styles.sheet,
+            { paddingBottom: space[24] + (keyboard > 0 ? 0 : bottom) },
+            style,
+            { transform: [{ translateY }] },
+          ]}
           onLayout={(e) => setHeight(e.nativeEvent.layout.height + 40)}
           {...pan.panHandlers}
         >
@@ -219,7 +246,7 @@ export default function BottomSheet({ visible, onClose, title, onTitlePress, hea
         </Animated.View>
       </View>
       {/* toasts over this sheet (a closing one hands them back to the window below) */}
-      {visible ? <ToastHost inset={SHEET_INSET} /> : null}
+      {visible ? <ToastHost /> : null}
     </Modal>
   );
 }

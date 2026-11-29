@@ -27,7 +27,7 @@ const need = (): Native => {
   return native;
 };
 
-/** quick-sqlite's database file (src/db/driver.native.ts) */
+/** op-sqlite's database file (src/db/driver.native.ts) */
 const DB_FILE = 'app.db';
 
 /** A file of the app's files dir by its full path (VACUUM INTO writes there). */

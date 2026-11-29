@@ -14,8 +14,8 @@ const when = (min = 0) => {
   const d = new Date(Date.now() - min * 60000);
   return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 };
-const sms = (body: string) =>
-  act(async () => {
+const sms = async (body: string) =>
+  await act(async () => {
     await ingestSms({ sender: 'TBC', body, timestamp: Date.now() });
   });
 
@@ -67,15 +67,15 @@ describe('1.5 a manual operation', () => {
     await open();
     await tap('Добавить');
     expect(await screen.findByText('⚠️  Введите сумму')).toBeTruthy();
-    fireEvent.changeText(screen.getByPlaceholderText('0.00'), '1.234');
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '1.234');
     await tap('Добавить');
     expect(await screen.findByText('⚠️  Введите сумму, например 1500 или 12.50')).toBeTruthy();
     expect(screen.getByText('Новая операция')).toBeTruthy();
   });
   test('a purchase with a category: in the list, seen, the time now', async () => {
     await open();
-    fireEvent.changeText(screen.getByPlaceholderText('0.00'), '12,5');
-    fireEvent.changeText(screen.getByPlaceholderText('Например, рынок'), 'Рынок');
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '12,5');
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, рынок'), 'Рынок');
     await tap('#add-category');
     await tap('🛒 Продукты');
     await tap('Добавить');
@@ -97,7 +97,7 @@ describe('1.5 a manual operation', () => {
   test('a deposit yesterday, in dollars: in "Пополнение счёта"', async () => {
     await open();
     await tap('Пополнение');
-    fireEvent.changeText(screen.getByPlaceholderText('0.00'), '100');
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '100');
     await tap('Изменить дату');
     expect(await screen.findByText('Дата операции')).toBeTruthy();
     const y = new Date(Date.now() - 864e5);
@@ -128,7 +128,7 @@ describe('1.5 a manual operation', () => {
       ).toBeTruthy();
     }
     await tap('Отмена');
-    fireEvent.changeText(screen.getByPlaceholderText('0.00'), '5');
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '5');
     await tap('Отмена');
     await open();
     expect(screen.getByPlaceholderText('0.00').props.value).toBe('');
