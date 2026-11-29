@@ -85,6 +85,7 @@ export default function MessageTemplatesScreen() {
               </Text>
               <Text style={styles.used}>{usedOf(item)}</Text>
             </View>
+            {/* eslint-disable-next-line app/icon-touchable-hit-slop -- the trash: 48 pt itself */}
             <TouchableOpacity
               accessibilityRole="button"
               onPress={() => remove(item)}

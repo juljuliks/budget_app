@@ -3,6 +3,8 @@ import { MutableRefObject, useCallback, useMemo, useRef, useState } from 'react'
 import { listTransactionGroups, TransactionGroup } from '@/db/transactions';
 import { Filter, resolveFilter } from '@/features/operations-filters';
 import { buildSections, fetchPage, GroupBy, ListView, Next, PAGE_SIZE, Row } from './listData';
+import { LOAD_FAILED } from '@/shared/lib/strings';
+import { toastFailure } from '@/shared/ui/toast';
 
 export function useOperationsList(filterRef: MutableRefObject<Filter>, groupByRef: MutableRefObject<GroupBy>) {
   // the rows loaded and (not by day) every group of what the filters match, with its count and total: one state, so
@@ -81,14 +83,12 @@ export function useOperationsList(filterRef: MutableRefObject<Filter>, groupByRe
     }
   }, [next, loadingMore, loading]);
 
-  const onRefresh = useCallback(async () => {
+  const onRefresh = useCallback(() => {
     setRefreshing(true);
     loadedCount.current = 0; // pull-to-refresh goes back to the first page
-    try {
-      await reload(true);
-    } finally {
-      setRefreshing(false);
-    }
+    reload(true)
+      .catch(toastFailure('refresh operations', LOAD_FAILED))
+      .finally(() => setRefreshing(false));
   }, [reload]);
 
   const sections = useMemo(() => buildSections(rows, groups, viewRef.current.groupBy), [rows, groups]);

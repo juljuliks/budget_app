@@ -72,7 +72,11 @@ export default function CategoryScreen({ route, navigation }: Props) {
           />
         )
       }
-      onDelete={() => startCategoryDelete(id, { close: back, onDeleted: () => {} })}
+      onDelete={() => {
+        startCategoryDelete(id, { close: back, onDeleted: () => {} }).catch(
+          toastFailure('delete category', LOAD_FAILED),
+        );
+      }}
       extra={
         <>
           <SubscriptionsSection categoryId={id} />

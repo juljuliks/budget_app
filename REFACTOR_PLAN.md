@@ -122,6 +122,11 @@
   `SheetActions` принимают `async`-обработчик и ловят его ошибку; тихих `catch(() => {})` нет; длинные хуки и шиты
   поделены (`usePinFlow`, `useSortOut`, `useTransactionFilters`, `useMerchantActions`, `MergeCategoriesSheet`,
   `PaymentSheet`, `RecurringPaymentsSheet`); `knip` чист, правила typescript-eslint — ошибки.
+- **`screens` — готово:** длинные экраны поделены — «Операции» (состояние — `useOperationsState`, шапка —
+  `OperationsHeader`), главная статистики (период — `useStatsPeriod`, `StatsTitle`, `RangeSheet`), месяц (`MonthSheets`,
+  `categoryRowOf`, `monthTail`), план (`planParts`: полоса бюджета и системные секции; `saveBudget` — вне хука), период
+  (`rowAmounts`, `CategoryCalc`), копилка в динамике; асинхронные обработчики в пропах — с `.catch`; `knip` чист,
+  правила typescript-eslint — ошибки.
 
 ## Этап 6. Производительность (5–7 коммитов)
 

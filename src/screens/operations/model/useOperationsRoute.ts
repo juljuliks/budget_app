@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { Filter } from '@/features/operations-filters';
-import type { TransactionRow } from '@/db/transactions';
 import { backToPages, TabParamList, useRootNavigation } from '@/shared/navigation/navigation';
 
 export type TabNavigation = BottomTabNavigationProp<TabParamList, 'Transactions'>;

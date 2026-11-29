@@ -18,6 +18,26 @@ const DOWN = 40;
 const byMonth = (ym: string) => `к ${MONTHS_DAT[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`;
 const months = (n: number) => `${n} ${plural(n, ['месяц', 'месяца', 'месяцев'])}`;
 
+/** «На что тратили»: the merchants spent at from the fund, most first. */
+function FundMerchants({ merchants, money }: { merchants: Fund['merchants']; money: (minor: number) => string }) {
+  if (!merchants.length) return null;
+  return (
+    <View style={s.block}>
+      <Text style={s.label}>На что тратили</Text>
+      {merchants.map((m) => (
+        <View key={m.key ?? m.name} style={s.merchant}>
+          {m.key ? (
+            <MerchantLink merchantKey={m.key} label={m.name} containerStyle={s.merchantName} />
+          ) : (
+            <Text style={[s.value, s.merchantName]}>{m.name}</Text>
+          )}
+          <Masked style={s.value}>{money(m.value)}</Masked>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * «Динамика» of a category with a fund: how much of its target by when, put aside (up) against spent from it (down) by
  * month — a month without a plan dashed; the pace to its date, the months without a contribution, what was short, on what
@@ -115,21 +135,7 @@ export default function FundTrend({
           ? cell('Не хватило', `${money(f.shortage.total)} · ${MONTHS_PREP[Number(f.shortage.ym.slice(5)) - 1]}`, true)
           : null}
       </View>
-      {f.merchants.length ? (
-        <View style={s.block}>
-          <Text style={s.label}>На что тратили</Text>
-          {f.merchants.map((m) => (
-            <View key={m.key ?? m.name} style={s.merchant}>
-              {m.key ? (
-                <MerchantLink merchantKey={m.key} label={m.name} containerStyle={s.merchantName} />
-              ) : (
-                <Text style={[s.value, s.merchantName]}>{m.name}</Text>
-              )}
-              <Masked style={s.value}>{money(m.value)}</Masked>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <FundMerchants merchants={f.merchants} money={money} />
       <View style={s.operations}>
         <TextLink label="Копилка: взносы и траты" onPress={() => setCard(true)} />
       </View>

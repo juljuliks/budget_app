@@ -25,6 +25,61 @@ type Data = {
 
 const LIMIT_ORDER: SummaryGroupKey[] = ['day', 'week', '2weeks'];
 
+type Rows = {
+  stats: PeriodStats;
+  range: DayRange;
+  monthToDate: (c: CategoryStat) => number;
+  monthOver: (c: CategoryStat) => boolean;
+};
+
+/** A row's amounts on the right (or its share, the amounts hidden) and a header's share. */
+function rowAmounts({ stats, range, monthToDate, monthOver }: Rows) {
+  /** a header's % with the amounts hidden: of its plan, or of all the spending without one */
+  const headerPct = (spent: number, plannedMinor: number) =>
+    plannedMinor > 0 ? formatPercent(spent, Math.round(plannedMinor)) : formatPercent(spent, stats.spent_minor);
+  /**
+   * What a day / week limit's "spent / limit" on the right is measured over: the period itself, or — a day of a
+   * weekly limit — its whole week so far, as the line under it ("Неделя 5 – 11 окт: осталось …")
+   */
+  const limitPair = (plan: CategoryNorm, c: CategoryStat) =>
+    monthOver(c)
+      ? // over its month's plan ("Перерасход плана месяца"): the month's spending of it, as its line says
+        { spent: monthToDate(c), limit: plan.monthLimit }
+      : isPartOfWindow(plan.window, range)
+        ? { spent: plan.windowSpent, limit: plan.windowNorm }
+        : { spent: c.spent_minor, limit: plan.periodNorm };
+  /** the limit on the right: a fixed payment's month plan, a day / week limit's own (see limitPair) */
+  const rightLimit = (c: CategoryStat, plan?: CategoryNorm) =>
+    !plan
+      ? 0
+      : plan.kind === 'fixed'
+        ? plan.monthLimit
+        : plan.kind === 'limit' && plan.rhythm !== 'month'
+          ? limitPair(plan, c).limit
+          : 0;
+  /** the spending on the right: the limit's own (a week's on a day of a weekly limit), else the period's */
+  const rightSpent = (c: CategoryStat, plan?: CategoryNorm) =>
+    plan?.kind === 'limit' && plan.rhythm !== 'month' ? limitPair(plan, c).spent : c.spent_minor;
+  /** a row's "% плана" (its limit as on the right) or "% трат", while the amounts are hidden */
+  const hiddenShare = (c: CategoryStat, plan?: CategoryNorm) => {
+    // over its month's plan: of the month's plan, as on the right with the amounts shown (limitPair)
+    if (plan && monthOver(c)) return `${formatPercent(monthToDate(c), Math.round(plan.monthLimit))} плана`;
+    const lim = !plan
+      ? 0
+      : plan.kind === 'fixed'
+        ? plan.monthLimit
+        : plan.rhythm === 'month'
+          ? 0
+          : isPartOfWindow(plan.window, range)
+            ? plan.windowNorm
+            : plan.periodNorm;
+    return lim > 0
+      ? `${formatPercent(c.spent_minor, Math.round(lim))} плана`
+      : `${formatPercent(c.spent_minor, stats.spent_minor)} трат`;
+  };
+  return { headerPct, limitPair, rightLimit, rightSpent, hiddenShare };
+}
+
 export function periodView({ stats, norms, month, average, range, normLabel, days, pace, today }: Data) {
   const cur = stats.currency;
   const money = (minor: number) => formatWithCurrency(minor, cur);
@@ -108,49 +163,7 @@ export function periodView({ stats, norms, month, average, range, normLabel, day
         .sort(bySpent)
     : [];
 
-  /** a header's % with the amounts hidden: of its plan, or of all the spending without one */
-  const headerPct = (spent: number, plannedMinor: number) =>
-    plannedMinor > 0 ? formatPercent(spent, Math.round(plannedMinor)) : formatPercent(spent, stats.spent_minor);
-  /**
-   * What a day / week limit's "spent / limit" on the right is measured over: the period itself, or — a day of a
-   * weekly limit — its whole week so far, as the line under it ("Неделя 5 – 11 окт: осталось …")
-   */
-  const limitPair = (plan: CategoryNorm, c: CategoryStat) =>
-    monthOver(c)
-      ? // over its month's plan ("Перерасход плана месяца"): the month's spending of it, as its line says
-        { spent: monthToDate(c), limit: plan.monthLimit }
-      : isPartOfWindow(plan.window, range)
-        ? { spent: plan.windowSpent, limit: plan.windowNorm }
-        : { spent: c.spent_minor, limit: plan.periodNorm };
-  /** the limit on the right: a fixed payment's month plan, a day / week limit's own (see limitPair) */
-  const rightLimit = (c: CategoryStat, plan?: CategoryNorm) =>
-    !plan
-      ? 0
-      : plan.kind === 'fixed'
-        ? plan.monthLimit
-        : plan.kind === 'limit' && plan.rhythm !== 'month'
-          ? limitPair(plan, c).limit
-          : 0;
-  /** the spending on the right: the limit's own (a week's on a day of a weekly limit), else the period's */
-  const rightSpent = (c: CategoryStat, plan?: CategoryNorm) =>
-    plan?.kind === 'limit' && plan.rhythm !== 'month' ? limitPair(plan, c).spent : c.spent_minor;
-  /** a row's "% плана" (its limit as on the right) or "% трат", while the amounts are hidden */
-  const hiddenShare = (c: CategoryStat, plan?: CategoryNorm) => {
-    // over its month's plan: of the month's plan, as on the right with the amounts shown (limitPair)
-    if (plan && monthOver(c)) return `${formatPercent(monthToDate(c), Math.round(plan.monthLimit))} плана`;
-    const lim = !plan
-      ? 0
-      : plan.kind === 'fixed'
-        ? plan.monthLimit
-        : plan.rhythm === 'month'
-          ? 0
-          : isPartOfWindow(plan.window, range)
-            ? plan.windowNorm
-            : plan.periodNorm;
-    return lim > 0
-      ? `${formatPercent(c.spent_minor, Math.round(lim))} плана`
-      : `${formatPercent(c.spent_minor, stats.spent_minor)} трат`;
-  };
+  const rows = rowAmounts({ stats, range, monthToDate, monthOver });
   // "Жизнь: Покупки" wherever the sections aren't the categories' types: by limits (shorter than a month), outside
   // the plan, the calculations
   /** a limit's category in the calculations, with its type */
@@ -187,11 +200,7 @@ export function periodView({ stats, norms, month, average, range, normLabel, day
     limitSections,
     overspentCats,
     otherCats,
-    headerPct,
-    limitPair,
-    rightLimit,
-    rightSpent,
-    hiddenShare,
+    ...rows,
     labelOf,
     sumSpent,
     delta: (spent: number, norm: number) => deltaText(spent, norm, money),

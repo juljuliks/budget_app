@@ -12,10 +12,10 @@ export function useMonthUsual(ym: string, currency: Currency): Map<number, strin
   // this month and the months its usual is of
   const { data } = useTrendsData(currency, USUAL_MONTHS + 1, ym === currentYm());
   return useMemo(() => {
-    if (!data) return new Map();
+    if (!data) return new Map<number, string>();
     const lists = trendLists(data, dayKeyOf(new Date()), Infinity);
     // nothing usually, or nothing spent yet: no % to say under the row
-    return new Map(
+    return new Map<number, string>(
       [...lists.more, ...lists.less]
         .filter((r) => r.trend.pct !== null && r.trend.cur > 0)
         .map((r) => [r.category.id, pctText(r.trend)]),

@@ -26,7 +26,7 @@ export function useBulkCategory({ selected, sortOut, onMovedOut, onDone }: Optio
     try {
       onMovedOut();
       const merchants = await assignCategoryToMany([...selected], categoryId, choice, sortOut?.id);
-      showLimitAlert(categoryId);
+      showLimitAlert(categoryId).catch((e) => console.error('limit alert failed', e));
       const n = selected.size;
       const c = categoryId === null ? undefined : await getCategory(categoryId);
       const ops = `${n} ${plural(n, ['операция', 'операции', 'операций'])}`;
@@ -61,9 +61,7 @@ export function useBulkCategory({ selected, sortOut, onMovedOut, onDone }: Optio
       { text: 'Отмена', style: 'cancel' },
       {
         text: t.ok,
-        onPress: () => {
-          applyWhole(categoryId);
-        },
+        onPress: () => applyWhole(categoryId),
       },
     ]);
   }
@@ -87,16 +85,12 @@ export function useBulkCategory({ selected, sortOut, onMovedOut, onDone }: Optio
       { text: 'Отмена', style: 'cancel' },
       {
         text: t.only,
-        onPress: () => {
-          assign(categoryId, 'only');
-        },
+        onPress: () => assign(categoryId, 'only'),
       },
       {
         text: t.also,
         style: 'secondary',
-        onPress: () => {
-          assign(categoryId, 'merchant');
-        },
+        onPress: () => assign(categoryId, 'merchant'),
       },
     ]);
   }

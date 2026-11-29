@@ -3,28 +3,22 @@ import { Text, View } from 'react-native';
 import { useHideAmounts } from '@/shared/settings/hideAmounts';
 import { useRowMenuUsed } from '@/shared/settings/rowMenuHint';
 import Loading from '@/shared/ui/Loading';
-import { categoryLabel } from '@/db/categories';
 import type { Currency } from '@/db/fx';
-import { CategoryStat, currentYm, spentOf, ymOf } from '@/db/plans';
+import { currentYm, ymOf } from '@/db/plans';
 import { splitUnplanned } from '@/entities/plan';
-import { FundSheet } from '@/features/fund';
 import { MonthReportRow } from '@/features/month-report';
-import { type PaymentsView, RecurringPaymentsSheet } from '@/features/recurring-payments';
-import { daysInMonth, monthDays } from '@/shared/lib/dateRange';
-import { formatMoneyWithCurrency, formatWithCurrency } from '@/shared/lib/money';
-import { NO_RATE } from '@/shared/lib/strings';
-import { openCategory, openCategoryTrend, useOpenCategoryTransactions } from '@/shared/navigation/navigation';
+import { daysInMonth } from '@/shared/lib/dateRange';
+
+import { openCategory, useOpenCategoryTransactions } from '@/shared/navigation/navigation';
 import { openMonthClose } from '@/shared/navigation/sheets';
 import { useFabOnScroll } from '@/shared/lib/useFabOnScroll';
 import Fab from '@/shared/ui/Fab';
 import StickyScrollView from '@/shared/ui/StickyScrollView';
-import RefundsRow from '../parts/RefundsRow';
-import SavingsLessSheet from '../plan/parts/SavingsLessSheet';
-import { getPlanItemBasics } from '@/db/plans';
 import { useMonthData } from './model/useMonthData';
 import { useMonthUsual } from './model/useMonthUsual';
-import { lessTarget, useMonthSavings } from './model/useMonthSavings';
-import CategoryRow from './parts/CategoryRow';
+import { useMonthSavings } from './model/useMonthSavings';
+import { categoryRowOf } from './parts/categoryRowOf';
+import MonthSheets, { FundOpen, SubsOpen } from './parts/MonthSheets';
 import MonthDonut from './parts/MonthDonut';
 import MonthTotal from './parts/MonthTotal';
 import CarryLines from './parts/CarryLines';
@@ -33,10 +27,11 @@ import { donutInput } from './parts/donutInput';
 import { usePlanSheets } from './parts/usePlanSheets';
 import { planList } from './parts/planList';
 import type { DonutView } from './model/donutSlices';
-import FundStatRow, { fundSpentOf } from './parts/FundStatRow';
+import { fundSpentOf } from './parts/FundStatRow';
+import { monthTail } from './parts/monthTail';
 import { savingsSection } from './parts/savingsSection';
-import { categoryActions, fundActions, ROW_MENU_HINT } from './parts/rowActions';
-import { fundsSection, spentFunds, typeSections, unplannedSection } from './parts/sections';
+import { fundActions, ROW_MENU_HINT } from './parts/rowActions';
+import { spentFunds, typeSections, unplannedSection } from './parts/sections';
 import { styles } from './parts/styles';
 import { usePerfMark } from '@/shared/lib/usePerfMark';
 
@@ -57,42 +52,13 @@ export default function StatsView({ year, month, currency, view }: Props) {
   // the current month: "+44% к обычному" under a category spent well off its usual
   const usual = useMonthUsual(ymOf(year, month), currency);
   const [lessOpen, setLessOpen] = useState(false);
-  const [subsOpen, setSubsOpen] = useState<{
-    id: number;
-    name: string;
-    emoji: string | null;
-    view?: PaymentsView;
-  } | null>(null);
-  const [fundSheet, setFundSheet] = useState<{ id: number; label: string } | null>(null);
+  const [subsOpen, setSubsOpen] = useState<SubsOpen | null>(null);
+  const [fundSheet, setFundSheet] = useState<FundOpen | null>(null);
   // the plan, changed here: its budget, «＋», an amount, the carry
   const plan = usePlanSheets(ymOf(year, month), currency);
   const fab = useFabOnScroll();
   // «Зажмите категорию — …»: until a long press's button is used once
   const menuUsed = useRowMenuUsed();
-
-  async function openPlanEdit(c: CategoryStat) {
-    if (!c.category_id || c.deleted || !stats) return;
-    try {
-      const item = await getPlanItemBasics(ymOf(year, month), c.category_id);
-      // the subscriptions' category with its payments on (0 this month too): their list, as the plan's row was
-      if (item?.by_merchant && item.recurring) {
-        setSubsOpen({ id: c.category_id, name: c.name, emoji: c.emoji });
-        return;
-      }
-      if (item && c.limit_minor !== null)
-        plan.openAmount({ category_id: c.category_id, label: categoryLabel(c), ...item });
-      else
-        plan.openAmount({
-          category_id: c.category_id,
-          label: categoryLabel(c),
-          limit_minor: 0,
-          currency: stats.currency,
-          suggested_minor: spentOf(c) || undefined,
-        });
-    } catch (e) {
-      console.error('open plan edit', e);
-    }
-  }
 
   if (!stats) return <Loading failed={failed} onRetry={load} />;
 
@@ -103,44 +69,17 @@ export default function StatsView({ year, month, currency, view }: Props) {
   // the current month: a tick on each flexible category's bar where an even pace would be today
   const ym = ymOf(year, month);
   const evenPace = ym === currentYm() ? new Date().getDate() / daysInMonth(ym) : undefined;
-  const rowOf = (c: CategoryStat, unplanned: boolean) => (
-    <CategoryRow
-      key={String(c.category_id)}
-      stat={c}
-      total={stats.spent_minor}
-      currency={stats.currency}
-      evenPace={evenPace}
-      dim={daysInMonth(ym)}
-      ym={ym}
-      openTransactions={openTransactions}
-      now={unplanned || c.category_id === null ? undefined : today?.byCategory.get(c.category_id)}
-      monthToDate={unplanned || c.category_id === null ? 0 : (today?.monthToDate.get(c.category_id) ?? 0)}
-      withType={unplanned}
-      usual={c.category_id === null ? undefined : usual.get(c.category_id)}
-      note={c.category_id === null ? undefined : plan.notes.get(c.category_id)}
-      charges={c.category_id === null ? undefined : plan.charges.get(c.category_id)}
-      onAddToPlan={
-        c.category_id !== null && !unplanned && c.limit_minor === null && !c.deleted && spentOf(c) > 0
-          ? () =>
-              plan.openAmount({
-                category_id: c.category_id!,
-                label: categoryLabel(c),
-                limit_minor: 0,
-                currency: stats.currency,
-                suggested_minor: c.spent_minor,
-              })
-          : undefined
-      }
-      actions={categoryActions(c, {
-        spending: () => openTransactions(c.category_id, monthDays(ym)),
-        plan: () => {
-          openPlanEdit(c).catch((e) => console.error('open plan edit failed', e));
-        },
-        trend: () => openCategoryTrend(c.category_id!),
-        category: () => openCategory(c.category_id!),
-      })}
-    />
-  );
+  const rowOf = categoryRowOf({
+    stats,
+    ym,
+    evenPace,
+    dim: daysInMonth(ym),
+    today,
+    usual,
+    plan,
+    openTransactions,
+    openSubs: setSubsOpen,
+  });
 
   return (
     <View style={styles.screen}>
@@ -213,63 +152,21 @@ export default function StatsView({ year, month, currency, view }: Props) {
               fundSpent: fundSpentOf(stats, ym, hidden),
               openCategory,
             })}
-            {fundsSection(
-              stats,
-              (f) => (
-                <FundStatRow
-                  key={f.category_id}
-                  f={f}
-                  ym={ym}
-                  currency={stats.currency}
-                  hidden={hidden}
-                  actions={fundActions(f.category_id, ym, openTransactions, () =>
-                    setFundSheet({ id: f.category_id, label: `${f.emoji || ''} ${f.name}`.trim() }),
-                  )}
-                />
-              ),
-              savings.section,
-            )}
-            <RefundsRow
-              amount={stats.refunds_unassigned_minor}
-              currency={stats.currency}
-              onPress={() => openTransactions(null, monthDays(ym), ['refund'])}
-            />
-            {stats.other_currencies.length > 0 ? (
-              <Text style={styles.hint}>
-                {NO_RATE}{' '}
-                {stats.other_currencies.map((o) => formatMoneyWithCurrency(o.spent_minor, o.currency)).join(', ')}
-              </Text>
-            ) : null}
+            {monthTail({ stats, ym, hidden, savings: savings.section, openTransactions, openFund: setFundSheet })}
           </>
         )}
 
-        <SavingsLessSheet
+        <MonthSheets
           ym={ym}
-          currency={savings.currency}
-          less={savings.view?.less ?? null}
-          visible={lessOpen}
-          money={(minor) => formatWithCurrency(minor, savings.currency)}
-          onClose={() => setLessOpen(false)}
-          onOpen={(id) => plan.openAmount(lessTarget(savings.view, id))}
-        />
-        <RecurringPaymentsSheet
-          ym={subsOpen !== null ? ymOf(year, month) : null}
-          category={subsOpen ?? { id: 0, name: '', emoji: null }}
           currency={currency}
-          view={subsOpen?.view}
-          onClose={() => setSubsOpen(null)}
-          onEditAmount={() => subsOpen && plan.openItem(subsOpen.id, categoryLabel(subsOpen), () => setSubsOpen(null))}
-        />
-        <FundSheet
-          categoryId={fundSheet?.id ?? null}
-          label={fundSheet?.label ?? ''}
-          onClose={() => setFundSheet(null)}
-          // a fund is changed on its category's page
-          onEdit={() => {
-            const f = fundSheet;
-            setFundSheet(null);
-            if (f) openCategory(f.id);
-          }}
+          savings={savings}
+          plan={plan}
+          lessOpen={lessOpen}
+          onCloseLess={() => setLessOpen(false)}
+          subs={subsOpen}
+          onCloseSubs={() => setSubsOpen(null)}
+          fund={fundSheet}
+          onCloseFund={() => setFundSheet(null)}
         />
       </StickyScrollView>
       {/* out of the scroll's children: a section coming or going doesn't remount them */}

@@ -20,7 +20,7 @@ type Props = {
  * Under a fund's part of «Сбережения»: what was spent from it this month, in its own currency ("потрачено 44.78 $ из
  * копилки"); past what it had — "Не хватило 10 $ — взяты из бюджета ноября".
  */
-export function FundSpent({ f, ym, currency, hidden }: { f: FundStat; ym: string; currency: string; hidden: boolean }) {
+function FundSpent({ f, ym, currency, hidden }: { f: FundStat; ym: string; currency: string; hidden: boolean }) {
   const money = (minor: number) => formatWithCurrency(minor, f.own?.currency ?? currency);
   const spent = f.own?.spent_minor ?? f.spent_minor;
   const shortage = f.own?.shortage_minor ?? f.shortage_minor;

@@ -9,7 +9,9 @@ import { CarrySheet } from '@/features/month-close';
 import { inTime, shortDay } from '@/features/recurring-payments';
 import { emitTransactionsChanged } from '@/domain/events';
 import { useHideAmounts } from '@/shared/settings/hideAmounts';
-import { planView } from '../../plan/model/planView';
+import { LOAD_FAILED } from '@/shared/lib/strings';
+import { toastFailure } from '@/shared/ui/toast';
+import { planView, PlanView } from '../../plan/model/planView';
 import { usePlanActions } from '../../plan/model/usePlanActions';
 import { usePlanData } from '../../plan/model/usePlanData';
 import BudgetSheet from '../../plan/parts/BudgetSheet';
@@ -20,6 +22,22 @@ import type { ShareBase } from './sections';
 /** «📺 Подписки» with subscriptions: always in the plan, not removed from it. */
 const fixedSubs = (items: PlanItem[], id?: number) =>
   items.some((i) => i.category_id === id && !!i.by_merchant && !!i.subs && !i.subs.empty);
+
+/** Under a category with repeating payments: what they are; and its payments charged this month, how many done. */
+function paymentNotes(p: PlanView | null, currency: Currency) {
+  return {
+    notes: p
+      ? recurringNotes(p.recurring, currency, p.timing === 'current', {
+          words: paymentWords,
+          shortDay: (d) => shortDay(d),
+          inTime,
+        })
+      : new Map<number, string>(),
+    charges: new Map((p?.recurring ?? []).filter((i) => i.subs?.charges).map((i) => [i.category_id, i.subs!.charges!])),
+  };
+}
+
+export type PlanSheets = ReturnType<typeof usePlanSheets>;
 
 export function usePlanSheets(ym: string, currency: Currency) {
   const hidden = useHideAmounts();
@@ -109,16 +127,7 @@ export function usePlanSheets(ym: string, currency: Currency) {
     load: data.load,
     /** an amount in the screen's currency (null — no rate) */
     toShown,
-    /** under a category with repeating payments: what they are */
-    notes: p
-      ? recurringNotes(p.recurring, currency, p.timing === 'current', {
-          words: paymentWords,
-          shortDay: (d) => shortDay(d),
-          inTime,
-        })
-      : new Map<number, string>(),
-    /** a category's payments charged this month and how many are done */
-    charges: new Map((p?.recurring ?? []).filter((i) => i.subs?.charges).map((i) => [i.category_id, i.subs!.charges!])),
+    ...paymentNotes(p, currency),
     sheets,
     /** what a section's share is of: the budget («35% бюджета»), without one — the whole plan («· 45% плана») */
     shareBase: (plannedAll: number): ShareBase =>
@@ -128,12 +137,14 @@ export function usePlanSheets(ym: string, currency: Currency) {
     openAmount: setTarget,
     openCarry: setCarry,
     /** a category's amount in the plan, from a sheet over the stats (`close` it first) */
-    openItem: async (id: number, label: string, close: () => void) => {
-      const basics = await getPlanItemBasics(ym, id);
-      if (basics) {
-        close();
-        setTarget({ category_id: id, label, ...basics });
-      }
+    openItem: (id: number, label: string, close: () => void) => {
+      getPlanItemBasics(ym, id)
+        .then((basics) => {
+          if (!basics) return;
+          close();
+          setTarget({ category_id: id, label, ...basics });
+        })
+        .catch(toastFailure('open plan item', LOAD_FAILED));
     },
   };
 }

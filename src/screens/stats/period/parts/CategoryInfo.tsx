@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Text, TouchableOpacity } from 'react-native';
-import { daysInMonth, shortRange } from '@/shared/lib/dateRange';
-import { PER_PERIOD, SPENDING_PATTERN } from '@/shared/lib/strings';
+import { shortRange } from '@/shared/lib/dateRange';
+import { PER_PERIOD } from '@/shared/lib/strings';
 import { CategoryNorm, flatOf, isPartOfWindow, limitChange, paceOf, rhythmBar } from '@/stats/norms';
 import type { PeriodView } from '../model/periodView';
-import { capitalize, RHYTHM_LEN } from '../model/periodText';
-import Code from './Code';
-import { paceName, paceStyle, styles } from './styles';
+import { capitalize } from '../model/periodText';
+import CategoryCalc from './CategoryCalc';
+import { paceStyle, styles } from './styles';
 
 /** A category's limit in plain words, with its real numbers; the formulas folded under "Как посчитано". */
 export default function CategoryInfo({ v, id, p }: { v: PeriodView; id: number; p: CategoryNorm }) {
@@ -111,54 +111,7 @@ export default function CategoryInfo({ v, id, p }: { v: PeriodView; id: number; 
       >
         <Text style={styles.calcToggle}>{calcOpen ? 'Скрыть расчёт ⌃' : 'Как посчитано ›'}</Text>
       </TouchableOpacity>
-      {calcOpen ? (
-        <>
-          {p.effect && p.effect.after !== null && p.rhythm !== 'month' ? (
-            <Text style={styles.infoText}>
-              Лимит после периода — что осталось от плана на {monthIn} после трат с 1-го по{' '}
-              {shortRange({ from: range.to, to: range.to })}, на оставшиеся дни:{' '}
-              <Code>
-                ({m(p.monthLimit)} − {m(mtd)}) / {daysInMonth(norms!.ym) - Number(range.to.slice(8, 10))} ×{' '}
-                {RHYTHM_LEN[p.rhythm]} = {m(p.effect.after)}
-              </Code>
-              .
-            </Text>
-          ) : null}
-          <Text style={styles.infoText}>
-            Лимит считается из плана по тому, как вы тратите («{SPENDING_PATTERN[p.rhythm].title.toLowerCase()}»,
-            задаётся в плане)
-            {byMonth ? (
-              <>
-                {' '}
-                — весь план на {monthIn}: <Code>{m(p.monthLimit)}</Code>.
-              </>
-            ) : (
-              <>
-                {' '}
-                — что осталось от плана месяца, делится на оставшиеся дни месяца и умножается на дни{' '}
-                {byWindow ? (week ? 'недели' : 'двух недель') : 'периода'}: перерасход раньше в месяце уменьшает лимит,
-                экономия увеличивает. Каждый месяц считается своим планом: <Code>{v.formula(parts)}</Code>.
-                {v.noPlan(parts)}
-              </>
-            )}
-          </Text>
-          <Text style={styles.infoText}>
-            Цвет:{' '}
-            <Code>
-              {m(spent)} {spent <= Math.round(norm) ? '≤' : '>'} {m(norm)}
-            </Code>
-            {pace === 'ok' ? null : (
-              <>
-                , с 1-го{' '}
-                <Code>
-                  {m(mtd)} {mtd <= p.monthLimit ? '≤' : '>'} {m(p.monthLimit)}
-                </Code>
-              </>
-            )}{' '}
-            → <Text style={[styles.infoBold, paceStyle(pace)]}>{paceName(pace)}</Text>.
-          </Text>
-        </>
-      ) : null}
+      {calcOpen ? <CategoryCalc v={v} p={p} c={{ mtd, byMonth, byWindow, week, parts, spent, norm, pace }} /> : null}
     </>
   );
 }

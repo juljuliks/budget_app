@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Text } from 'react-native';
+import { FlatList } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Currency } from '@/db/fx';
 import { currentYm, HistoryMonth, monthToClose, planHistory } from '@/db/plans';

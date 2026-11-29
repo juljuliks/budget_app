@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CategoryPickerModal } from '@/entities/category';
 import { dayKeyOf } from '@/shared/lib/dateRange';
-import { openCategoryTrend, RootStackParamList } from '@/shared/navigation/navigation';
+import { openCategoryTrend } from '@/shared/navigation/navigation';
 import { useDisplayCurrency } from '@/shared/settings/displayCurrency';
 import Loading from '@/shared/ui/Loading';
 import SectionBand from '@/shared/ui/SectionBand';
@@ -15,13 +14,11 @@ import { styles } from './parts/styles';
 import { ALL_CATEGORIES, LESS, MODE_HINT, MORE, NO_CHANGES, PICK_TITLE, TOO_EARLY } from './texts';
 import Empty from '@/shared/ui/Empty';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Trends'>;
-
 /**
  * «Динамика трат» (the icon by the eye in the stats): this month so far against the usual — the categories
  * spent most above it and below it, each with its bars; «Все категории ›» picks any one. A category — its own page.
  */
-export default function TrendsScreen(_: Props) {
+export default function TrendsScreen() {
   const [picking, setPicking] = useState(false);
   const currency = useDisplayCurrency();
   const { data, failed, load } = useTrendsData(currency);

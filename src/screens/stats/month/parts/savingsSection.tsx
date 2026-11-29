@@ -61,10 +61,10 @@ function savingsHeaderTotal(now: number | null, plan: number, currency: string) 
         {formatWithCurrency(plan, currency)}
       </MaskedTotal>
     );
-  const pct = formatPercent(Math.max(0, now!), plan);
+  const pct = formatPercent(Math.max(0, now), plan);
   return (
     <MaskedTotal style={styles.groupTotal} hiddenText={pct}>
-      <Text style={styles.overNum}>{formatShort(Math.max(0, now!))}</Text>
+      <Text style={styles.overNum}>{formatShort(Math.max(0, now))}</Text>
       <Text style={styles.rowLimit}>{` / ${formatWithCurrency(plan, currency)}`}</Text>
       <Text style={[styles.rowLimit, styles.overNum]}>{` · ${pct}`}</Text>
     </MaskedTotal>

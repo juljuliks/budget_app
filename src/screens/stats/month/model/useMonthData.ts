@@ -5,7 +5,7 @@ import type { Currency } from '@/db/fx';
 import { currentYm, monthPaymentMarks, monthStats, MonthStats, PaymentMark, ymOf } from '@/db/plans';
 import { onTransactionsChanged } from '@/domain/events';
 import { unplannedShare } from '@/entities/plan';
-import { dayKeyOf, DayKey } from '@/shared/lib/dateRange';
+import { dayKeyOf } from '@/shared/lib/dateRange';
 import { useLatestRequest } from '@/shared/lib/useLatestRequest';
 import { useLoadFailed } from '@/shared/lib/useLoadFailed';
 import { loadNorms, Norms } from '@/stats/norms';
@@ -36,7 +36,7 @@ export function useMonthData(year: number, month: number, currency: Currency) {
     else setMarks([]);
     if (ymOf(year, month) === currentYm()) {
       const d = dayKeyOf(new Date());
-      const monthStart = `${ymOf(year, month)}-01` as DayKey;
+      const monthStart = `${ymOf(year, month)}-01`;
       loadNorms({ from: d, to: d }, currency, monthStart)
         .then(keep(setToday))
         .catch((e) => console.error('load norms failed', e));

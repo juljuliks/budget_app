@@ -7,7 +7,7 @@
 import { CategoryStat, isPaid, MonthStats, PaymentMark, spentOf } from '@/db/plans';
 import { daysInMonth } from '@/shared/lib/dateRange';
 
-export type MarkStatus = 'paid' | 'missed' | 'ahead';
+type MarkStatus = 'paid' | 'missed' | 'ahead';
 
 /** A payment on the bar: `at` — its place (0…1 of the month's days), its category's emoji, its day and amount. */
 export type BarMark = {

@@ -71,7 +71,7 @@ export function fundFitStatus(f: PlanItem, ym: string, hidden: boolean): Savings
  * A fund not making it by its date: «взнос 85 / 120 $ · ⚠ не успевает ›», nothing left for it — «⚠ бюджет расписан ›»
  * (in its own currency). null — it makes it, or not known.
  */
-export function fundLateStatus(f: FundForecast | undefined, hidden: boolean): SavingsStatus | null {
+function fundLateStatus(f: FundForecast | undefined, hidden: boolean): SavingsStatus | null {
   if (!f || f.status === 'ok') return null;
   const mark = f.status === 'full' ? '⚠ бюджет расписан ›' : '⚠ не успевает ›';
   if (hidden) return { text: mark, tone: 'warn' };

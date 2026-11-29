@@ -9,7 +9,7 @@ import { useLatestRequest } from '@/shared/lib/useLatestRequest';
 export type MerchantsPeriod = 'month' | 'year' | 'all';
 
 /** The period's first moment, unix seconds; 0 — all the time. */
-export function periodFrom(period: MerchantsPeriod, now = new Date()): number {
+function periodFrom(period: MerchantsPeriod, now = new Date()): number {
   if (period === 'all') return 0;
   return new Date(now.getFullYear(), period === 'month' ? now.getMonth() : 0, 1).getTime() / 1000;
 }

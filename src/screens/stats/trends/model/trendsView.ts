@@ -19,8 +19,8 @@ export type Bar = {
 export type TrendRow = { category: TrendCategory; label: string; trend: Trend; bars: Bar[] };
 
 /** At most this many in «Больше обычного» / «Меньше обычного». */
-export const MORE_COUNT = 3;
-export const LESS_COUNT = 2;
+const MORE_COUNT = 3;
+const LESS_COUNT = 2;
 
 /** Each category's spending, by its id. */
 export function spendsByCategory(spends: TrendSpend[]): Map<number, TrendSpend[]> {

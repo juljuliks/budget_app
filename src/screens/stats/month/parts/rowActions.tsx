@@ -8,11 +8,11 @@ import type { PressAction } from '@/shared/ui/PressMenu';
 type OpenTransactions = ReturnType<typeof useOpenCategoryTransactions>;
 
 /** The texts of a row's menu buttons and of the hint under the month's total. */
-export const ACTION_SPENDING = 'Операции';
-export const ACTION_PLAN = 'План';
-export const ACTION_TO_PLAN = 'В план';
-export const ACTION_TREND = 'Динамика';
-export const ACTION_CATEGORY = 'Категория';
+const ACTION_SPENDING = 'Операции';
+const ACTION_PLAN = 'План';
+const ACTION_TO_PLAN = 'В план';
+const ACTION_TREND = 'Динамика';
+const ACTION_CATEGORY = 'Категория';
 export const ROW_MENU_HINT = 'Зажмите категорию — операции, план, динамика, категория';
 
 /**

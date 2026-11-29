@@ -80,7 +80,12 @@ const asWarnings = (rules = {}) =>
     ]),
   );
 /** the folders whose typescript-eslint warnings are all fixed: errors from now on (one layer at a time, stage 5) */
-const STRICT = ['src/db/**/*.ts', 'src/entities/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'];
+const STRICT = [
+  'src/db/**/*.ts',
+  'src/entities/**/*.{ts,tsx}',
+  'src/features/**/*.{ts,tsx}',
+  'src/screens/**/*.{ts,tsx}',
+];
 
 /** strict TypeScript (REFACTOR_PLAN.md A5): typescript-eslint recommended-type-checked */
 const TYPE_CHECKED = tseslint.configs.recommendedTypeChecked.map((c) => ({

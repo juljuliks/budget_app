@@ -52,53 +52,46 @@ async function removeRepeating<T>(item: PlanItem, r: Repeating<T>, load: () => v
   load();
 }
 
+/** Saves the amount to distribute (0 / empty = not set); returns an error to show in the dialog, or null. */
+async function saveBudget(
+  ym: string,
+  load: () => void,
+  text: string,
+  form: UseFormReturn<BudgetForm>,
+): Promise<string | null> {
+  const minor = parseAmountOrZero(text);
+  if (minor === null) return AMOUNT_HINT;
+  const { unplanned: shareText, currency: cur } = form.getValues();
+  const shareMinor = parseAmountOrZero(shareText ?? '');
+  if (shareMinor === null) return AMOUNT_HINT;
+  // a share right on a stop is kept as a % (it follows the budget), any other as the amount
+  const pct = SHARE_STOPS.find((p) => Math.round((minor * p) / 100) === shareMinor);
+  try {
+    // 🔒 — by the month's % of the new amount
+    await setPlanBudget(
+      ym,
+      minor === 0 ? null : minor,
+      cur,
+      pct ?? 0,
+      undefined,
+      undefined,
+      pct === undefined ? shareMinor : null,
+    );
+  } catch (e) {
+    if (!(e instanceof OverBudgetError)) throw e;
+    return (
+      `По категориям уже запланировано ${formatWithCurrency(e.planned_minor, e.currency)} — ` +
+      (e.budget_minor < minor
+        ? 'вместе с отложенным и долей вне плана это больше бюджета.'
+        : 'бюджет не может быть меньше.')
+    );
+  }
+  toast(minor === 0 ? 'Бюджет месяца убран' : 'Бюджет месяца сохранён');
+  load();
+  return null;
+}
+
 export function usePlanActions(ym: string, load: () => void) {
-  /** A change of the plan, then `done` in a toast. */
-  async function run(action: Promise<unknown>, done: string) {
-    try {
-      await action;
-      toast(done);
-    } catch (e) {
-      console.error('plan update failed', e);
-      toastError('Не удалось сохранить');
-    }
-    load();
-  }
-
-  /** Saves the amount to distribute (0 / empty = not set); returns an error to show in the dialog, or null. */
-  async function saveBudget(text: string, form: UseFormReturn<BudgetForm>): Promise<string | null> {
-    const minor = parseAmountOrZero(text);
-    if (minor === null) return AMOUNT_HINT;
-    const { unplanned: shareText, currency: cur } = form.getValues();
-    const shareMinor = parseAmountOrZero(shareText ?? '');
-    if (shareMinor === null) return AMOUNT_HINT;
-    // a share right on a stop is kept as a % (it follows the budget), any other as the amount
-    const pct = SHARE_STOPS.find((p) => Math.round((minor * p) / 100) === shareMinor);
-    try {
-      // 🔒 — by the month's % of the new amount
-      await setPlanBudget(
-        ym,
-        minor === 0 ? null : minor,
-        cur,
-        pct ?? 0,
-        undefined,
-        undefined,
-        pct === undefined ? shareMinor : null,
-      );
-    } catch (e) {
-      if (!(e instanceof OverBudgetError)) throw e;
-      return (
-        `По категориям уже запланировано ${formatWithCurrency(e.planned_minor, e.currency)} — ` +
-        (e.budget_minor < minor
-          ? 'вместе с отложенным и долей вне плана это больше бюджета.'
-          : 'бюджет не может быть меньше.')
-      );
-    }
-    toast(minor === 0 ? 'Бюджет месяца убран' : 'Бюджет месяца сохранён');
-    load();
-    return null;
-  }
-
   /** Removed, with "Отменить" in the toast: the item comes back as it was (its amount, 📌, how it is spent). */
   async function remove(item: PlanItem) {
     const label = categoryLabel(item);
@@ -171,9 +164,7 @@ export function usePlanActions(ym: string, load: () => void) {
           {
             text: 'Убрать из плана',
             style: 'destructive',
-            onPress: () => {
-              removeRecurring(item);
-            },
+            onPress: () => removeRecurring(item),
           },
         ],
       );
@@ -188,16 +179,17 @@ export function usePlanActions(ym: string, load: () => void) {
           {
             text: 'Убрать из плана',
             style: 'destructive',
-            onPress: () => {
-              removeSchedule(item);
-            },
+            onPress: () => removeSchedule(item),
           },
         ],
       );
       return;
     }
-    remove(item);
+    await remove(item);
   }
 
-  return { saveBudget, removeItem };
+  return {
+    saveBudget: (text: string, form: UseFormReturn<BudgetForm>) => saveBudget(ym, load, text, form),
+    removeItem,
+  };
 }

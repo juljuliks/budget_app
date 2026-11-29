@@ -4,6 +4,8 @@ import { CategorySheet } from '@/entities/category';
 import { KIND_OPTIONS, KIND_TITLE, setNewCategoryKind } from '@/features/category-kind';
 import RadioGroup from '@/shared/ui/RadioGroup';
 import SectionHeading from '@/shared/ui/SectionHeading';
+import { SAVE_FAILED } from '@/shared/lib/strings';
+import { toastFailure } from '@/shared/ui/toast';
 
 type Props = {
   visible: boolean;
@@ -20,9 +22,9 @@ export default function NewCategorySheet({ visible, typeId, onClose, onSaved }: 
     if (visible) setPlanKind(null);
   }, [visible]);
 
-  const handleSaved = async (id: number, created: boolean) => {
-    if (created && planKind) await setNewCategoryKind(id, planKind);
-    onSaved?.(id, created);
+  const handleSaved = (id: number, created: boolean) => {
+    const kind = created && planKind ? setNewCategoryKind(id, planKind) : Promise.resolve();
+    kind.then(() => onSaved?.(id, created)).catch(toastFailure('new category kind', SAVE_FAILED));
   };
 
   const extra = (

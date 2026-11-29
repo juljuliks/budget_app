@@ -11,6 +11,8 @@ import { CoverRoom, lessLines, Overspent, SavingsLess } from '../model/savingsLe
 import CoverRooms from './CoverRooms';
 import { font, space } from '@/shared/theme/tokens';
 import TextLink from '@/shared/ui/TextLink';
+import { SAVE_FAILED } from '@/shared/lib/strings';
+import { toastFailure } from '@/shared/ui/toast';
 
 type Props = {
   ym: string;
@@ -75,7 +77,9 @@ export default function SavingsLessSheet({ ym, currency, less, visible, money, o
   const over = less?.overs.find((o) => o.category_id === null)?.over ?? 0;
   const cover = (r: CoverRoom) => {
     onClose();
-    coverWithUndo(ym, r.take, over, currency, { label: r.name, category_id: r.category_id });
+    coverWithUndo(ym, r.take, over, currency, { label: r.name, category_id: r.category_id }).catch(
+      toastFailure('cover', SAVE_FAILED),
+    );
   };
   return (
     <BottomSheet

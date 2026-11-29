@@ -14,6 +14,3 @@ export const RING_UNPLANNED = chart.ringUnplanned;
 /** the budget's bar, and the 🔒 over its locked part: twice as tall */
 export const BAR_HEIGHT = 12;
 export const LOCK_BADGE = BAR_HEIGHT * 2;
-/** the 🔒 badge's size of the locked part's width, and the smallest worth drawing */
-export const LOCK_SHARE = 0.6;
-export const LOCK_MIN = 10;

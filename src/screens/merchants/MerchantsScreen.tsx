@@ -4,7 +4,7 @@ import { CategoryPickerModal } from '@/entities/category';
 import { openMerchant } from '@/shared/navigation/navigation';
 import { FilterButton, OptionsSheet } from '@/features/operations-filters';
 import SearchBar from '@/shared/ui/SearchBar';
-import { NO_CATEGORY } from '@/shared/lib/strings';
+import { NO_CATEGORY, SAVE_FAILED } from '@/shared/lib/strings';
 import Button from '@/shared/ui/Button';
 import { colors } from '@/shared/theme/theme';
 import { useMerchantBulk } from './model/useMerchantBulk';
@@ -13,6 +13,7 @@ import MerchantRowView from './parts/MerchantRowView';
 import SectionBand from './parts/SectionBand';
 import { font, space } from '@/shared/theme/tokens';
 import Empty from '@/shared/ui/Empty';
+import { toastFailure } from '@/shared/ui/toast';
 
 /**
  * Merchants by their category: "Без категории" first (what needs a category), then the categories in the
@@ -123,7 +124,9 @@ export default function MerchantsScreen() {
       <CategoryPickerModal
         visible={bulk.pickOpen}
         title={`Категория для мерчантов (${selected.length})`}
-        onPick={bulk.pickCategory}
+        onPick={(id) => {
+          bulk.pickCategory(id).catch(toastFailure('merchants category', SAVE_FAILED));
+        }}
         onClose={() => bulk.setPickOpen(false)}
       />
     </View>
