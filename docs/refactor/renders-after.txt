@@ -50,16 +50,29 @@
       6  NavigationProvider
       5  PlanAmountModal
       4  SavingsLessSheet
-Бюджет месяца — ввод 3000 по цифре: 465
+Бюджет месяца — ввод 3000 по цифре: 477
     156  View
      77  Text
      56  TouchableOpacity
      36  Animated(View)
      28  PressabilityDebugView
-     12  Modal
-      8  BottomSheet
+     16  Modal
+     12  BottomSheet
       8  Anonymous
       8  C
       8  Button
       4  BudgetSheet
       4  TextInputModal
+Мерчанты — выбор: зажать SPAR, тап ZARA: 341
+     89  View
+     36  Text
+     34  TouchableOpacity
+     30  VirtualizedListCellContextProvider
+     28  CellRenderer
+     17  Animated(View)
+     17  PressabilityDebugView
+     12  ItemWithSeparator
+     10  C
+      8  SectionBand
+      7  MerchantRowView
+      7  Checkbox

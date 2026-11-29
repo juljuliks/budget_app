@@ -406,6 +406,6 @@ Project settings → Service accounts → Generate new private key → JSON це
 - [IMPROVEMENTS.md](IMPROVEMENTS.md) — план улучшений
 - [PLAN.md](PLAN.md) — что делаем сейчас: шаги по порядку, с логикой, файлами и тестами
 - [ARCHITECTURE.md](ARCHITECTURE.md) — слои кода, куда класть файл, правила размеров (их проверяет `npm run lint`)
-- [REFACTOR_PLAN.md](REFACTOR_PLAN.md) — план рефакторинга: критерии, этапы; замеры и списки — [docs/refactor/](docs/refactor/); скрины каталога компонентов — [docs/components/](docs/components/)
+- [REFACTOR_PLAN.md](REFACTOR_PLAN.md) — план рефакторинга: критерии, этапы; итог и замеры до / после — [docs/refactor/summary.md](docs/refactor/summary.md), списки и скрины — [docs/refactor/](docs/refactor/); скрины каталога компонентов — [docs/components/](docs/components/)
 - [README_ANDROID.md](README_ANDROID.md) — приём SMS на Android и сборка APK
 - [CLAUDE.md](CLAUDE.md) — заметки для Claude: правила работы, команды, тесты

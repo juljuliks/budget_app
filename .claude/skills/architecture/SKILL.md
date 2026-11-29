@@ -27,12 +27,14 @@ model: haiku
    своей не рисовать; своя только круглая ＋ `PlusButton`. Плашка (предупреждение, предложение) — `shared/ui/Banner`
    (`tone`, `title`, `text`, `onPress` / `close` / `action`), свою коробку с фоном не рисовать. Поле ввода — `shared/ui/TextField` (`label`, `hint` / `error`, `amount`, `large`,
    `suffix` ₾, `right` — валюта), поиск — `SearchBar`; свой `TextInput` — ошибка `app/text-input`. Строка «значок · название · сумма» —
-   `shared/ui/AmountRow`. У тапаемого — `accessibilityRole`, у значка — `accessibilityLabel`. Новый компонент или вариант `shared/ui` —
+   `shared/ui/AmountRow`. У тапаемого — `accessibilityRole`, у значка — `accessibilityLabel` и `hitSlop` (меньше 44 pt с
+   `hitSlop` — провал `tests/screens/a11y.test.tsx`). Новый компонент или вариант `shared/ui` —
    кадр в каталоге «Компоненты» (`screens/catalog`, debug)
    (ARCHITECTURE.md §1, после страниц и шитов).
 6. Расчёты — в `.ts` (`model/`) с тестом в `tests/logic/`; тексты — в `texts.ts` и по GLOSSARY.md; вид — из темы:
    цвета `colors` (`colors.onAccent` для текста на акценте), размеры текста, отступы, радиусы — `shared/theme/tokens.ts`
-   (`font.body`, `weight.semibold`, `space[12]`, `radius.md`, круг — `radius.pill`), литералы ловит `app/theme-tokens`; месяцы и дни недели — `shared/lib/dates.ts`, не новая копия.
+   (`font.body`, `weight.semibold`, `space[12]`, `radius.md`, круг — `radius.pill`), литералы ловит `app/theme-tokens`; новый цвет текста или фон под ним — пара ≥ 4.5:1 в
+   `tests/logic/contrast.test.ts` (`faint` — не для текста); месяцы и дни недели — `shared/lib/dates.ts`, не новая копия.
 7. Списки и статистика: строка длинного списка — `React.memo`, обработчики стабильные (`useStableCallback`); новый
    расчёт статистики — одной выборкой, не `periodStats` в цикле: бюджет запросов — `tests/logic/statsQueries.test.ts`.
    Число перерисовок ключевых действий — пороги `MAX` в `tests/screens/renders.test.tsx`: превысило — искать обработчик,

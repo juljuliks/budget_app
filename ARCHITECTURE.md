@@ -93,7 +93,10 @@ app/text-button -- <почему>` на месте.
 `compact` (в строке); поиск — `SearchBar`. Свой `TextInput` — ошибка `app/text-input`. Строка списка «значок · название с подписями · сумма справа» (план,
 платежи, строки шитов) — `shared/ui/AmountRow` (`icon`, `title`, `notes`, `amount`, `large` в шите): разметка общая, что в
 подписях и сумме — у слайса. У любого `TouchableOpacity` / `Pressable` — `accessibilityRole` (`button`, `checkbox`, `link`…), у значка
-без текста — `accessibilityLabel`: ошибки линта `app/touchable-role`, `app/icon-touchable-label`.
+без текста — `accessibilityLabel` и `hitSlop`: ошибки линта `app/touchable-role`, `app/icon-touchable-label`,
+`app/icon-touchable-hit-slop`. Нарисованное меньше 44 pt вместе с `hitSlop` — не меньше 44 (`tests/screens/a11y.test.tsx`;
+дни календаря — 24, клетки вплотную). Цвет текста — токен темы с контрастом ≥ 4.5:1 на своём фоне, точка или обводка
+состояния — 3:1; новый цвет текста или фон под ним — пара в `tests/logic/contrast.test.ts` (`faint` — не для текста).
 
 Записи в базу — командами слайса (`model/commands.ts`): запись + `emitTransactionsChanged`. Компоненты не зовут
 `emitTransactionsChanged` сами.
@@ -141,6 +144,10 @@ app/text-button -- <почему>` на месте.
 - Статистика считает по ядру одной выборкой, а не вызовом `monthStats` / `periodStats` на каждый отрезок (нормы —
   `db/plans/normsData.ts`); бюджет запросов — `tests/logic/statsQueries.test.ts`. Курсы — из кэша, недостающие
   докачиваются в фоне (`ensureRatesLater`).
+- Правила, которые проверяет не линт, а тест или инструмент: перерисовки ключевых действий — пороги `MAX` в
+  `tests/screens/renders.test.tsx`; запросы статистики — `BUDGET` в `tests/logic/statsQueries.test.ts`; зоны нажатия —
+  `tests/screens/a11y.test.tsx`; контраст — `tests/logic/contrast.test.ts`; мёртвый код — `npx knip`; формат —
+  `npm run format:check` (CI). Итог рефактора и замеры до / после — [docs/refactor/](docs/refactor/summary.md).
 
 ## 2. План перехода
 

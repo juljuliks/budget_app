@@ -4,7 +4,7 @@ module.exports = {
   // npm run coverage: the thresholds are the coverage at the start of the refactor, rounded down (REFACTOR_PLAN.md E2)
   collectCoverageFrom: ['src/**/*.{ts,tsx}'],
   coverageReporters: ['text-summary', 'json-summary'],
-  coverageThreshold: { global: { statements: 89, branches: 76, functions: 87, lines: 91 } },
+  coverageThreshold: { global: { statements: 90, branches: 76, functions: 88, lines: 91 } },
   projects: [
     {
       displayName: 'logic',
