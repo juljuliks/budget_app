@@ -7,7 +7,7 @@ import { PlanBudget } from './types';
 import { refreshFundItems, ymBefore } from './funds';
 import { refreshRecurringItem } from './recurringItems';
 import { carryItems } from './carry';
-import { fundsTaken, lockedByPct, lockedPctSetting, relockMonth } from './locked';
+import { fundsTaken, lockAmount, lockedAmountSetting, lockedByPct, lockedPctSetting, relockMonth } from './locked';
 
 /** The unplanned share of a budget, in its currency, with what this month covered on top of it from the plan. */
 export const unplannedOf = (
@@ -41,6 +41,9 @@ async function createMonthPlan(ym: string, nowYm: string): Promise<boolean> {
     if (made.follows && ym <= nowYm) await db.run('UPDATE plan_months SET follows = 0 WHERE ym = ?', [ym]);
     return false;
   }
+  // «🔒 Отложить сразу» set as an amount in the settings: in the month's budget currency (read before the transaction)
+  const amount = await lockedAmountSetting();
+  const conv = amount ? await makeConverter() : null;
   await db.transaction(async (tx) => {
     // a month following the ones before is no source: it may be behind them
     const source = await tx.get<{ ym: string }>(
@@ -69,6 +72,7 @@ async function createMonthPlan(ym: string, nowYm: string): Promise<boolean> {
         await lockedPctSetting(tx),
       ],
     );
+    if (amount && conv) await lockAmount(ym, tx, amount, conv);
     await relockMonth(ym, tx);
   });
   return true;
@@ -216,6 +220,7 @@ export async function setPlanBudget(
   toSavings?: boolean,
   lockedMinor?: number,
   unplannedMinor?: number | null,
+  lockedPct?: number,
 ) {
   await ensureMonthPlan(ym);
   const db = await getDb();
@@ -236,14 +241,16 @@ export async function setPlanBudget(
     unplannedMinor === undefined ? (stored?.u ?? null) : unplannedMinor === null ? null : Math.max(0, unplannedMinor);
   const pct = unplannedPct ?? stored?.p ?? 0;
   const savings = toSavings ?? (stored ? stored.s === 1 : true);
-  const byPct = lockedMinor === undefined && stored?.lp != null;
+  // «🔒 Отложить сразу» of this month: an amount of its own, a % of its own, or the % it had
+  const lp = lockedPct ?? stored?.lp ?? null;
+  const byPct = lockedMinor === undefined && lp !== null;
   const locked =
     budgetMinor === null
       ? 0
       : lockedMinor !== undefined
         ? Math.max(0, lockedMinor)
         : byPct
-          ? Math.max(0, lockedByPct(budgetMinor, stored.lp!) - stored.t - (await fundsTaken(ym, db)))
+          ? Math.max(0, lockedByPct(budgetMinor, lp) - (stored?.t ?? 0) - (await fundsTaken(ym, db)))
           : (stored?.l ?? 0);
   if (budgetMinor !== null) {
     const planned = await plannedTotal(ym, undefined, currency);
@@ -279,10 +286,19 @@ export async function setPlanBudget(
         [budgetMinor, currency, pct, savings ? 1 : 0, budgetMinor === null ? null : own, m],
       );
       if (budgetMinor === null) await t.run('UPDATE plan_months SET locked_minor = 0 WHERE ym = ?', [m]);
-      else if (lockedMinor !== undefined)
-        await t.run('UPDATE plan_months SET locked_minor = ?, locked_pct = NULL WHERE ym = ?', [locked, m]);
-      // by its %: of the new amount (a month without one keeps its 🔒)
-      else await relockMonth(m, t);
+      // 🔒 typed in the budget sheet: this month's only (the next ones keep theirs, a new one takes the settings' %);
+      // an amount of its own — exactly it, nothing taken from it
+      else if (lockedMinor !== undefined && m === ym)
+        await t.run('UPDATE plan_months SET locked_minor = ?, locked_pct = NULL, locked_taken_minor = 0 WHERE ym = ?', [
+          locked,
+          m,
+        ]);
+      else {
+        if (lockedPct !== undefined && m === ym)
+          await t.run('UPDATE plan_months SET locked_pct = ? WHERE ym = ?', [lockedPct, m]);
+        // by its %: of the new amount (a month without one keeps its 🔒)
+        await relockMonth(m, t);
+      }
     }
   });
 }

@@ -5,7 +5,7 @@ import { setDisplayCurrency, useDisplayCurrency } from '@/shared/settings/displa
 import CurrencyPicker from '@/shared/ui/CurrencyPicker';
 import { toastFailure } from '@/shared/ui/toast';
 import { LOAD_FAILED, SAVE_FAILED } from '@/shared/lib/strings';
-import LockedPctSetting from './LockedPctSetting';
+import LockedSetting from './LockedSetting';
 import { styles } from './styles';
 import SwitchRow from '@/shared/ui/SwitchRow';
 
@@ -39,7 +39,7 @@ export default function BudgetTab({ open }: { open: boolean }) {
           }}
         />
       </View>
-      <LockedPctSetting />
+      <LockedSetting />
       <SwitchRow
         label="Уведомлять о лимитах"
         hint="Когда траты категории доходят до 80% и 100% плана на месяц или лимита на день / неделю"

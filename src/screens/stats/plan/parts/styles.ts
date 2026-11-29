@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
   lockMode: { marginLeft: 'auto', width: 168 },
   lockLabel: { marginBottom: 0, marginTop: 0, flexShrink: 1 },
   lockRow: { marginTop: space[6] },
+  settingsLink: { marginTop: space[4], alignSelf: 'flex-start' },
   // white like the stats: the sections' grey bands stand out
   screen: { flex: 1, backgroundColor: colors.bg },
   // room under the last row for the "+"

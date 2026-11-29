@@ -5,8 +5,28 @@
 import { getDb } from '../index';
 import type { Db } from '../types';
 import { getSetting } from '../settings';
+import { type Converter, dateKey } from '../fx';
 
 export const LOCKED_PCT_KEY = 'locked_pct';
+/** an amount instead of the % ("12345:GEL", minor units and the currency); one of the two is set */
+export const LOCKED_AMOUNT_KEY = 'locked_amount';
+
+/** «🔒 Отложить сразу» in the settings: a % of each month's budget or an amount (in its currency); null — not set. */
+export type LockedSetting = { kind: 'pct'; pct: number } | { kind: 'amount'; minor: number; currency: string } | null;
+
+/** The settings' amount; null — none (a % or nothing). */
+export async function lockedAmountSetting(db?: Db): Promise<{ minor: number; currency: string } | null> {
+  const v = await getSetting(LOCKED_AMOUNT_KEY, db);
+  const m = v ? /^(\d+):([A-Z]{3})$/.exec(v) : null;
+  return m ? { minor: Number(m[1]), currency: m[2] } : null;
+}
+
+export async function lockedSetting(db?: Db): Promise<LockedSetting> {
+  const amount = await lockedAmountSetting(db);
+  if (amount) return { kind: 'amount', ...amount };
+  const pct = await lockedPctSetting(db);
+  return pct === null ? null : { kind: 'pct', pct };
+}
 
 /** The % set in the settings; null — not set (not the same as 0%). */
 export async function lockedPctSetting(db?: Db): Promise<number | null> {
@@ -44,4 +64,15 @@ export async function relockMonth(ym: string, db?: Db): Promise<number | null> {
   const locked = Math.max(0, lockedByPct(m.budget, m.pct) - m.taken - (await fundsTaken(ym, db)));
   await db.run('UPDATE plan_months SET locked_minor = ? WHERE ym = ?', [locked, ym]);
   return locked;
+}
+
+/** A month made with the settings' amount: it is locked, in the month's budget currency by today's rate (none — as it is). */
+export async function lockAmount(ym: string, db: Db, amount: { minor: number; currency: string }, conv: Converter) {
+  const m = await db.get<{ b: number | null; c: string }>(
+    'SELECT budget_minor AS b, budget_currency AS c FROM plan_months WHERE ym = ?',
+    [ym],
+  );
+  const locked =
+    m && m.b !== null ? (conv(amount.minor, amount.currency, m.c, dateKey(Date.now() / 1000)) ?? amount.minor) : 0;
+  await db.run('UPDATE plan_months SET locked_pct = NULL, locked_minor = ? WHERE ym = ?', [Math.round(locked), ym]);
 }

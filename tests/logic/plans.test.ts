@@ -15,7 +15,10 @@ import {
   periodStats,
   planHistory,
   lockedPctSetting,
+  lockedSetting,
+  setLockedAmount,
   removePlanItem,
+  OverBudgetError,
   restorePlanItem,
   setLockedPct,
   setPlanAmount,
@@ -392,6 +395,59 @@ describe('«🔒 Отложить сразу», % of the budget', () => {
       { ym: '2098-11', l: 10000, p: 10 },
       { ym: '2098-12', l: 25000, p: 25 },
     ]);
+  });
+
+  test('the plan back down (a large operation deleted, its category put back): what it took from 🔒 comes back', async () => {
+    await setLockedPct(15, NOW);
+    await setPlanBudget(M1, 200000, 'GEL');
+    await addPlanItem(M1, 1);
+    await addPlanItem(M1, 2);
+    await setPlanAmount(M1, 1, 180000, undefined, undefined, undefined, true);
+    expect(await row(M1)).toEqual({ l: 20000, p: 15, t: 10000 });
+    // 175 000: 5 000 of it no longer needed
+    await setPlanAmount(M1, 1, 175000);
+    expect(await row(M1)).toEqual({ l: 25000, p: 15, t: 5000 });
+    // back to 170 000: all of it; lower still — nothing more than was taken
+    await setPlanAmount(M1, 1, 100000);
+    expect(await row(M1)).toEqual({ l: 30000, p: 15, t: 0 });
+    // taken again, then the item out of the plan: back too
+    await setPlanAmount(M1, 2, 80000, undefined, undefined, undefined, true);
+    expect(await row(M1)).toEqual({ l: 20000, p: 15, t: 10000 });
+    await removePlanItem(M1, 2);
+    expect(await row(M1)).toEqual({ l: 30000, p: 15, t: 0 });
+  });
+
+  test("the budget sheet: this month's own % (any) or amount; the next month keeps its own", async () => {
+    await setLockedPct(15, NOW);
+    await setPlanBudget(M1, 200000, 'GEL');
+    await setPlanBudget(M2, 200000, 'GEL');
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, undefined, undefined, 7);
+    expect(await row(M1)).toEqual({ l: 14000, p: 7, t: 0 });
+    expect(await row(M2)).toEqual(expect.objectContaining({ p: 15 }));
+    // an amount: exactly it, no %
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, 12345);
+    expect(await row(M1)).toEqual({ l: 12345, p: null, t: 0 });
+    expect(await row(M2)).toEqual(expect.objectContaining({ p: 15 }));
+    // more than the plan leaves: refused
+    await addPlanItem(M1, 1);
+    await setPlanAmount(M1, 1, 150000);
+    await expect(
+      setPlanBudget(M1, 200000, 'GEL', undefined, undefined, undefined, undefined, 30),
+    ).rejects.toBeInstanceOf(OverBudgetError);
+  });
+
+  test('an amount in the settings: the months lock it, a new month too; a % again — the amount forgotten', async () => {
+    await setLockedPct(15, NOW);
+    await setPlanBudget(M1, 200000, 'GEL');
+    await setLockedAmount(25000, 'GEL', NOW);
+    expect(await lockedSetting()).toEqual({ kind: 'amount', minor: 25000, currency: 'GEL' });
+    expect(await lockedPctSetting()).toBeNull();
+    expect(await row(M1)).toEqual({ l: 25000, p: null, t: 0 });
+    // a new month made from M1: the settings' amount
+    expect(await getPlanBudget(M2)).toEqual(expect.objectContaining({ locked_minor: 25000, locked_pct: null }));
+    await setLockedPct(10, NOW);
+    expect(await lockedSetting()).toEqual({ kind: 'pct', pct: 10 });
+    expect(await row(M1)).toEqual({ l: 20000, p: 10, t: 0 });
   });
 
   test('an amount of its own (an old month): kept when the budget changes', async () => {

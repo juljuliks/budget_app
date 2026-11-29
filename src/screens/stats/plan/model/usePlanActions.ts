@@ -17,6 +17,7 @@ import { formatWithCurrency, parseAmountOrZero } from '@/shared/lib/money';
 import { AMOUNT_HINT, SAVE_FAILED, UNDO } from '@/shared/lib/strings';
 import { sheetAlert } from '@/shared/ui/sheetAlert';
 import { toast, toastError, toastFailure } from '@/shared/ui/toast';
+import { parsePct } from '@/shared/lib/lockedInput';
 import { BudgetForm, SHARE_STOPS } from './budgetForm';
 
 interface Repeating<T> {
@@ -66,16 +67,22 @@ async function saveBudget(
   if (shareMinor === null) return AMOUNT_HINT;
   // a share right on a stop is kept as a % (it follows the budget), any other as the amount
   const pct = SHARE_STOPS.find((p) => Math.round((minor * p) / 100) === shareMinor);
+  // «🔒 Отложить сразу» of this month: a % of the new amount or an amount of its own (nothing typed — as it was)
+  const { lockedMode, locked: lockedText } = form.getValues();
+  const lockedPct = lockedText?.trim() && lockedMode === 'pct' ? parsePct(lockedText) : undefined;
+  if (lockedPct === null) return AMOUNT_HINT;
+  const lockedMinor = lockedText?.trim() && lockedMode === 'amount' ? parseAmountOrZero(lockedText) : undefined;
+  if (lockedMinor === null) return AMOUNT_HINT;
   try {
-    // 🔒 — by the month's % of the new amount
     await setPlanBudget(
       ym,
       minor === 0 ? null : minor,
       cur,
       pct ?? 0,
       undefined,
-      undefined,
+      lockedMinor,
       pct === undefined ? shareMinor : null,
+      lockedPct,
     );
   } catch (e) {
     if (!(e instanceof OverBudgetError)) throw e;

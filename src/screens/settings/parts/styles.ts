@@ -22,6 +22,7 @@ export const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: space[8] },
   value: { fontSize: font.body, fontWeight: weight.bold },
   after: { marginTop: space[10], marginBottom: 0 },
+  save: { marginTop: space[12] },
   rowLabel: { flex: 1, fontSize: font.input, color: colors.text },
   label: { fontSize: font.input, color: colors.text },
   chevron: { fontSize: font.heading, color: colors.muted, width: 20, textAlign: 'right' },

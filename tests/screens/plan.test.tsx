@@ -1,6 +1,6 @@
 // 6: the plan — its «План» tab (the categories' plans) and changed in the month's stats — the month's budget (what's locked, the share outside
 // the plan, the leftover to savings), the categories in it, adding them («＋»), the next month. Today: 15 October 2026.
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   back,
   openApp,
@@ -175,6 +175,26 @@ test('6.3.13 the «План» tab of a month without a plan: the hint', async ()
   expect(await screen.findByText('План пуст. Нажмите ＋, чтобы добавить категории и суммы.')).toBeTruthy();
 });
 
+/** «🔒 Отложить сразу»'s slider (the topmost open sheet's, or the page's) one stop up. */
+async function lockedUp() {
+  const sheets = screen.queryAllByTestId('open-sheet');
+  const root = sheets.length ? sheets[sheets.length - 1] : screen.container;
+  const [slider] = root.queryAll(
+    (n) =>
+      n.props.accessibilityRole === 'adjustable' &&
+      /%$/.test(String((n.props.accessibilityValue as { text?: string })?.text)),
+  );
+  await act(async () => {
+    await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+  });
+}
+
+/** A tab of the topmost open sheet (the same names in the sheets under it) — or of the page, none open. */
+function topSheetTab(name: string) {
+  const sheets = screen.queryAllByTestId('open-sheet');
+  return (sheets.length ? within(sheets[sheets.length - 1]) : screen).getByRole('tab', { name });
+}
+
 describe('6.2 locked for savings, the share outside the plan, the leftover', () => {
   beforeEach(() => openPlan());
   const sliders = () =>
@@ -186,7 +206,7 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
       await fireEvent(sliders()[i], 'accessibilityAction', { nativeEvent: { actionName } });
     });
 
-  test("6.2.1 🔒 — no field: the settings' % of the amount typed, «Процент — в Настройках ›»; what is free in the plan", async () => {
+  test("6.2.1 🔒 — the card «10% · 300 ₾», ✏️ this month's % in a sheet (any), the settings' for the new months; what is free in the plan", async () => {
     await openBudget();
     expect(await screen.findByText('ОТЛОЖИТЬ СРАЗУ')).toBeTruthy();
     expect(screen.getByText('10% · 300 ₾')).toBeTruthy();
@@ -196,13 +216,41 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
     expect(screen.queryByRole('tab', { name: 'MAX' })).toBeTruthy();
     await fireEvent.changeText(screen.getByDisplayValue('3000'), '4000');
     expect(await screen.findByText('10% · 400 ₾')).toBeTruthy();
+    // ✏️: this month's own %, by the slider (0…100% by 10)
+    await tap('Изменить «Отложить сразу»');
+    expect(
+      await screen.findByText('400 ₾ — сразу в сбережения в этом месяце: план и траты вне плана их не займут.'),
+    ).toBeTruthy();
+    await lockedUp();
+    expect(
+      await screen.findByText('800 ₾ — сразу в сбережения в этом месяце: план и траты вне плана их не займут.'),
+    ).toBeTruthy();
+    await tap('Готово');
+    expect(await screen.findByText('20% · 800 ₾')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('Бюджет месяца сохранён')).toBeTruthy();
-    expect(await month()).toMatchObject({ b: 400000, l: 40000 });
+    expect(await month()).toMatchObject({ b: 400000, l: 80000, lp: 20 });
     await openBudget();
-    await tap('Процент — в Настройках ›');
+    await tap('Все месяцы — в Настройках ›');
     expect(await screen.findByText('🔒 Отложить сразу')).toBeTruthy();
     expect(screen.getByText('10% бюджета')).toBeTruthy();
+  });
+
+  test('6.2.1a ✏️ an amount for the month: exactly it; more than the plan leaves — said, «Готово» off', async () => {
+    await openBudget();
+    await tap('Изменить «Отложить сразу»');
+    await screen.findByText('В этом месяце');
+    await tap(topSheetTab('GEL'));
+    await fireEvent.changeText(screen.getByLabelText('Отложить сразу, сумма'), '900');
+    expect(
+      await screen.findByText('Не помещается: свободно 540 ₾ — остальное занято планом и долей вне плана.'),
+    ).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Отложить сразу, сумма'), '123.45');
+    await tap('Готово');
+    expect(await screen.findByText('123.45 ₾')).toBeTruthy();
+    await tap('Сохранить');
+    expect(await screen.findByText('Бюджет месяца сохранён')).toBeTruthy();
+    expect(await month()).toMatchObject({ l: 12345, lp: null });
   });
 
   test('6.2.2 taken from 🔒 this month: what is left of it, «плану не хватило свободного», this month only', async () => {
@@ -224,25 +272,34 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
     );
   });
 
-  test("6.2.4 a new % in the settings: this month's 🔒 at once", async () => {
+  test("6.2.4 a new % in the settings (the same field): this month's 🔒 at once", async () => {
     await openSettings();
-    const slider = await waitFor(() => {
-      const [s] = screen.container.queryAll(
-        (n) =>
-          n.props.accessibilityRole === 'adjustable' &&
-          (n.props.accessibilityValue as { text?: string } | undefined)?.text === '10%',
-      );
-      if (!s) throw new Error('no 10% slider');
-      return s;
-    });
-    await act(async () => {
-      await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
-    });
-    expect(await screen.findByText('15% бюджета')).toBeTruthy();
-    await waitFor(async () => expect(await month()).toMatchObject({ l: 45000, lp: 15 }));
+    await screen.findByText('Каждый месяц');
+    // nothing changed: nothing to save
+    expect(screen.queryByText('Сохранить')).toBeNull();
+    await lockedUp();
+    await tap('Сохранить');
+    expect(await screen.findByText('20% бюджета')).toBeTruthy();
+    // 600 ₾, but the plan and the share outside it leave 540: no more
+    await waitFor(async () => expect(await month()).toMatchObject({ l: 54000, lp: 20 }));
+    expect(screen.queryByText('Сохранить')).toBeNull();
     await backToTabs();
     await openBudget();
-    expect(await screen.findByText('15% · 450 ₾')).toBeTruthy();
+    expect(await screen.findByText('20% · 600 ₾')).toBeTruthy();
+  });
+
+  test('6.2.5 an amount in the settings: the months lock it, in the app currency', async () => {
+    await openSettings();
+    await screen.findByText('Каждый месяц');
+    await tap(topSheetTab('GEL'));
+    await fireEvent.changeText(screen.getByLabelText('Отложить сразу, сумма'), '250');
+    await tap('Сохранить');
+    expect(await screen.findByText('250 ₾')).toBeTruthy();
+    await waitFor(async () => expect(await month()).toMatchObject({ l: 25000, lp: null }));
+    await backToTabs();
+    await openBudget();
+    expect(await screen.findByText('ОТЛОЖИТЬ СРАЗУ')).toBeTruthy();
+    expect(screen.getAllByText('250 ₾').length).toBeGreaterThan(0);
   });
 
   test("an amount of one's own instead of the %", async () => {
@@ -271,7 +328,7 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
   });
 });
 
-test('6.2.3 «🔒 Отложить сразу» not set: a warning in the budget, «Задать в Настройках ›»', async () => {
+test("6.2.3 «🔒 Отложить сразу» not set: a warning in the budget, «Задать ›» — this month's sheet", async () => {
   await openPlan(async () => {
     await planned();
     const db = await getDb();
@@ -285,8 +342,10 @@ test('6.2.3 «🔒 Отложить сразу» not set: a warning in the budge
     ),
   ).toBeTruthy();
   expect(screen.queryByText('ОТЛОЖИТЬ СРАЗУ')).toBeNull();
-  await tap('Задать в Настройках ›');
-  expect(await screen.findByText('не задано')).toBeTruthy();
+  await tap('Задать ›');
+  expect(
+    await screen.findByText('Не задано: в сбережения уйдёт только то, что останется в конце месяца.'),
+  ).toBeTruthy();
 });
 
 /** From an item's sheet in the plan to its category's page: «В плане» — «Регулярный платёж», «Настроить». */

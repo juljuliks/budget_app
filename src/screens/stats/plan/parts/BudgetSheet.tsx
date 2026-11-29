@@ -1,18 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Text } from 'react-native';
 import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import type { Currency } from '@/db/fx';
 import { PlanBudget, unplannedOf } from '@/db/plans';
 import { formatWithCurrency, parseAmountOrZero, toInputValue } from '@/shared/lib/money';
-import { useLockedPct } from '@/shared/settings/lockedPct';
+import { useLockedSetting } from '@/shared/settings/lockedPct';
 import { navigationRef } from '@/shared/navigation/navigation';
 import CurrencyButton from '@/shared/ui/CurrencyButton';
 import TextInputModal from '@/shared/ui/TextInputModal';
 import { useLoadedForm } from '@/shared/ui/form';
 import { formStyles } from '@/shared/theme/formStyles';
-import { BudgetForm, lockedOfForm } from '../model/budgetForm';
+import { BudgetForm, lockedOfForm, lockedStart } from '../model/budgetForm';
 import { ShareField } from './BudgetFields';
 import LockedCard from './LockedCard';
+import LockedSheet from './LockedSheet';
 import { RING_UNPLANNED } from './palette';
 
 type Props = {
@@ -30,7 +31,7 @@ type Props = {
 };
 
 /**
- * The month's budget: the amount and its currency, «🔒 Отложить сразу» (its % — in the settings), the share outside the
+ * The month's budget: the amount and its currency, «🔒 Отложить сразу» of this month (a % or an amount), the share outside the
  * plan, what is free in the plan (the rest: "Итоги месяца").
  */
 export default function BudgetSheet({
@@ -44,6 +45,9 @@ export default function BudgetSheet({
   onSubmit,
   onClose,
 }: Props) {
+  const setting = useLockedSetting();
+  // ✏️ of «🔒 Отложить сразу»: this month's % or amount in a sheet over this one
+  const [editing, setEditing] = useState(false);
   // the amount and the currency it was entered in
   const form = useLoadedForm<BudgetForm>(
     visible
@@ -55,18 +59,22 @@ export default function BudgetSheet({
             budget && unplannedOf({ ...budget, unplanned_cover_minor: 0 })
               ? toInputValue(unplannedOf({ ...budget, unplanned_cover_minor: 0 }))
               : '',
+          ...lockedStart(budget, setting),
         }
       : null,
     visible,
   );
-  const setting = useLockedPct();
-  const [value, cur, share] = useWatch({ control: form.control, name: ['value', 'currency', 'unplanned'] });
+  const [value, cur, share, mode, lockedText] = useWatch({
+    control: form.control,
+    name: ['value', 'currency', 'unplanned', 'lockedMode', 'locked'],
+  });
   const amount = parseAmountOrZero(value ?? '') ?? 0;
-  const locked = lockedOfForm(budget, setting, amount);
+  const locked = lockedOfForm(budget, mode ?? 'pct', lockedText ?? '', amount);
   // the plan in the budget's currency: screen → budget by the amount's own rate
   const inScreen = cur === currency ? amount : (toShown(amount, cur) ?? amount);
   const plannedInBudget = inScreen > 0 ? Math.round((planned * amount) / inScreen) : planned;
-  const free = amount - plannedInBudget - locked.locked - (parseAmountOrZero(share ?? '') ?? 0);
+  const shareMinor = parseAmountOrZero(share ?? '') ?? 0;
+  const free = amount - plannedInBudget - locked.locked - shareMinor;
   const toSettings = () => {
     onClose();
     navigationRef.navigate('Settings');
@@ -92,7 +100,27 @@ export default function BudgetSheet({
       }
     >
       {/* parts of the budget the plan can't take */}
-      {amount > 0 ? <LockedCard l={locked} currency={cur} onSettings={toSettings} /> : null}
+      {amount > 0 ? (
+        <LockedCard l={locked} currency={cur} onSettings={toSettings} onEdit={() => setEditing(true)} />
+      ) : null}
+      <LockedSheet
+        visible={editing}
+        start={{ mode: mode ?? 'pct', text: lockedText ?? '' }}
+        budget={budget}
+        amount={amount}
+        currency={cur}
+        room={Math.max(0, amount - plannedInBudget - shareMinor)}
+        onDone={(d) => {
+          form.setValue('lockedMode', d.mode, { shouldDirty: true });
+          form.setValue('locked', d.text, { shouldDirty: true });
+          setEditing(false);
+        }}
+        onSettings={() => {
+          setEditing(false);
+          toSettings();
+        }}
+        onClose={() => setEditing(false)}
+      />
       <ShareField
         form={form}
         planned={planned}
