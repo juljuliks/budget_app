@@ -1,5 +1,4 @@
 import { getDb } from '../db';
-import type { Db } from '../db/types';
 import { currentYm } from '../db/plans';
 import { setCategoryForTransactions, setTransactionCategory } from '../db/transactions';
 import { incrementCategoryUsage } from '../db/categories';
@@ -37,10 +36,10 @@ export async function assignCategory(txId: number, categoryId: number | null, ch
   // the writes all or none: a rule without its operations moved (or the other way) would split the merchant
   await db.transaction(async (t) => {
     if (forMerchant) {
-      await createRule('exact', key!, categoryId!, t);
+      await createRule('exact', key, categoryId, t);
       // this one follows the merchant from now on, like the ones the rule picked
       await setTransactionCategory(txId, categoryId, 'rule', t);
-      await backfillRule('exact', key!, categoryId!, t);
+      await backfillRule('exact', key, categoryId, t);
     } else {
       await setTransactionCategory(txId, categoryId, 'user', t);
     }
@@ -48,8 +47,6 @@ export async function assignCategory(txId: number, categoryId: number | null, ch
   });
   emitTransactionsChanged();
 }
-
-export default assignCategory;
 
 export type MerchantChange = {
   merchant: string;

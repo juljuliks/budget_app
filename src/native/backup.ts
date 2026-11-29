@@ -28,7 +28,7 @@ const need = (): Native => {
 };
 
 /** quick-sqlite's database file (src/db/driver.native.ts) */
-export const DB_FILE = 'app.db';
+const DB_FILE = 'app.db';
 
 /** A file of the app's files dir by its full path (VACUUM INTO writes there). */
 export const filePath = (name: string) => `${need().filesDir}/${name}`;

@@ -5,7 +5,7 @@ import { BUTTON_RADIUS, CROSS, crossPath, LABEL_GAP, LABEL_H, LABEL_W, PLATE_PAD
 import { colors } from '../theme/theme';
 import { font, weight } from '../theme/tokens';
 
-export type DPadAction = { key: string; label: string; icon: (color: string) => React.ReactNode };
+type DPadAction = { key: string; label: string; icon: (color: string) => React.ReactNode };
 
 type Props = {
   /** left, top, right, bottom */

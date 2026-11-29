@@ -9,7 +9,6 @@ import {
   normWindow,
   parseDayKey,
   rangeDays,
-  rangeToUnix,
 } from '@/shared/lib/dateRange';
 import { RHYTHM_DAYS } from '@/shared/lib/dates';
 
@@ -125,7 +124,7 @@ export async function loadNorms(range: DayRange, currency: Currency, clipFrom?: 
     if (!spentCache.has(key)) spentCache.set(key, spentIn(data, r));
     return spentCache.get(key)!;
   };
-  const planOf = (m: string): Map<number, NormPlanItem> => data.plans.get(m) ?? new Map();
+  const planOf = (m: string): Map<number, NormPlanItem> => data.plans.get(m) ?? new Map<number, NormPlanItem>();
   const dayBefore = (k: DayKey) => {
     const d = parseDayKey(k);
     return dayKeyOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));

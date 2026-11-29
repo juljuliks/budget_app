@@ -1,7 +1,7 @@
 // The two tabs (Статистика, Операции) with their headers and the badge of the unread operations.
 import React, { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabNavigationProp, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { OperationsScreen } from '@/screens/operations';
 import { StatsHome, TrendsButton } from '@/screens/stats';
 import { HideAmountsButton } from '@/features/hide-amounts';
@@ -62,7 +62,7 @@ export default function MainTabs() {
           name="Stats"
           component={StatsHome}
           // in the middle of a sort-out the Operations tab asks first
-          listeners={({ navigation }) => ({
+          listeners={({ navigation }: { navigation: BottomTabNavigationProp<TabParamList> }) => ({
             tabPress: (e) => {
               if (!hasLeaveGuard()) return;
               e.preventDefault();

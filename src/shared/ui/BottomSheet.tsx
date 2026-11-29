@@ -177,6 +177,7 @@ export default function BottomSheet({ visible, onClose, title, onTitlePress, hea
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
+        {/* eslint-disable-next-line app/icon-touchable-hit-slop -- the backdrop: the whole screen */}
         <Pressable
           accessibilityRole="button"
           style={StyleSheet.absoluteFill}

@@ -23,7 +23,7 @@ const amountPart = (hide: boolean, minor: number, currency: string) =>
 /** «Лимиты»: a category near / over its plan or its rhythm's limit (src/notifications/limitAlerts.ts) */
 export const LIMITS_CHANNEL_ID = 'limits';
 const LIMITS_ACTION = 'limits';
-export const ALL_CATEGORIES_ACTION = 'all_categories';
+const ALL_CATEGORIES_ACTION = 'all_categories';
 // shown on notifications posted by older versions; handled like ALL_CATEGORIES_ACTION
 const LEGACY_CREATE_CATEGORY_ACTION = 'create_new';
 // Android shows at most 3 action buttons; the last one is always "all categories"
@@ -188,18 +188,23 @@ export async function handleNotificationAction(event: ActionEvent) {
   // a limit notification: the stats (required here: the navigation isn't loaded in the headless SMS task)
   if (id === LIMITS_ACTION) {
     const { navigateWhenReady } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded when needed: not in the headless SMS task
       require('@/shared/navigation/navigation') as typeof import('@/shared/navigation/navigation');
     navigateWhenReady({ name: 'Main', params: { screen: 'Stats' } } as never);
     return;
   }
   // the month's report (or its "Итоги", until they're done): the stats with it over them
   if (id === REPORT_ACTION) {
-    const ym = String(event.notification?.data?.ym ?? '');
+    const raw = event.notification?.data?.ym;
+    const ym = typeof raw === 'string' ? raw : '';
     const { navigateWhenReady } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded when needed: not in the headless SMS task
       require('@/shared/navigation/navigation') as typeof import('@/shared/navigation/navigation');
     navigateWhenReady({ name: 'Main', params: { screen: 'Stats' } } as never);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded when needed: not in the headless SMS task
     const sheets = require('@/shared/navigation/sheets') as typeof import('@/shared/navigation/sheets');
     // «Итоги года»
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded when needed: not in the headless SMS task
     const reports = require('@/shared/navigation/reports') as typeof import('@/shared/navigation/reports');
     // «Итоги года»: stories while fresh, else the year's stats
     if (event.notification?.data?.kind === 'year') {
@@ -216,6 +221,7 @@ export async function handleNotificationAction(event: ActionEvent) {
   if (id === FUND_ACTION) {
     const categoryId = Number(event.notification?.data?.categoryId);
     const { navigateWhenReady } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded when needed: not in the headless SMS task
       require('@/shared/navigation/navigation') as typeof import('@/shared/navigation/navigation');
     if (categoryId) navigateWhenReady({ name: 'Category', params: { id: categoryId } } as never);
     return;
@@ -236,10 +242,3 @@ export async function handleNotificationAction(event: ActionEvent) {
 
   if (event.notification?.id) await notifee.cancelNotification(event.notification.id);
 }
-
-export default {
-  showUncategorizedTransactionNotification,
-  showDepositNotification,
-  showLimitAlert,
-  handleNotificationAction,
-};

@@ -13,7 +13,7 @@ type Props = {
   deleteDisabled?: boolean;
 };
 
-export const ROW_ICON_SIZE = 18;
+const ROW_ICON_SIZE = 18;
 
 /** ✎ and 🗑 at the end of a list row — the same look on every list. */
 export default function RowActions({ onEdit, onDelete, subject, deleteDisabled }: Props) {

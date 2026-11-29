@@ -2,7 +2,7 @@
 // «пока»), the year's — the same around its end, 25 December to 7 January; the rest of the time, their pages. Pure.
 
 /** the days a report is fresh before its period's end, and after it */
-export const FRESH_DAYS = 7;
+const FRESH_DAYS = 7;
 const FRESH_TO_DAY = FRESH_DAYS;
 /** the first day of the last FRESH_DAYS of `now`'s month (the 24th of a 30-day one) */
 const freshFrom = (now: Date) => new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - FRESH_DAYS + 1;

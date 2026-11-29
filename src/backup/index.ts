@@ -2,9 +2,7 @@
 export { checkBackup, exportDatabase } from './database';
 export type { BackupProblem } from './database';
 export { csvOperations, operationsCsv } from './csv';
-export type { CsvOperation } from './csv';
 export {
-  AUTO_BACKUP_DAYS,
   AUTO_BACKUP_KEEP,
   AUTO_BACKUP_PREFIX,
   autoBackup,
@@ -14,4 +12,3 @@ export {
   setAutoBackupCloud,
   setAutoBackupFolder,
 } from './auto';
-export type { AutoBackup } from './auto';

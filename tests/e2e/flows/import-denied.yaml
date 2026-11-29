@@ -7,25 +7,25 @@ appId: com.budgetapp
       android.permission.RECEIVE_SMS: unset
 # a fresh install starts slower: the system's question may come a few seconds later
 - extendedWaitUntil:
-    visible: "Don.t allow"
+    visible: 'Don.t allow'
     timeout: 15000
     optional: true
 - tapOn:
-    text: "Don.t allow"
+    text: 'Don.t allow'
     optional: true
 - extendedWaitUntil:
-    visible: "Меню"
+    visible: 'Меню'
     timeout: 60000
-- tapOn: "Меню"
-- tapOn: "Настройки"
-- tapOn: "Банки"
-- tapOn: "Импорт SMS из телефона"
-- tapOn: "Всё время"
+- tapOn: 'Меню'
+- tapOn: 'Настройки'
+- tapOn: 'Банки'
+- tapOn: 'Импорт SMS из телефона'
+- tapOn: 'Всё время'
 # a second refusal may not be asked any more
 - tapOn:
-    text: "Don.t allow"
+    text: 'Don.t allow'
     optional: true
 - extendedWaitUntil:
-    visible: "Нет доступа к SMS"
+    visible: 'Нет доступа к SMS'
     timeout: 10000
 - assertVisible: "Без разрешения на чтение SMS импорт невозможен\\. Его можно дать в настройках Android → Приложения → Budget → Разрешения → SMS\\."

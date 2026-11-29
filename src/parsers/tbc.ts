@@ -206,5 +206,3 @@ export function parseTbcBalance(
   const date = findDate(raw_sms);
   return { minor: amount.minor, currency: amount.currency, occurred_at: date?.iso, has_time: date?.hasTime ?? false };
 }
-
-export default parseTbc;

@@ -1,7 +1,7 @@
 // The app's releases on GitHub (.github/workflows/android-release.yml publishes one per push to main: tag v1.0.N,
 // the phone's APK budget-app-1.0.N-arm64-v8a.apk): the latest one and whether it is newer than the installed build.
 
-export const LATEST_RELEASE_URL = 'https://api.github.com/repos/juljuliks/budget_app/releases/latest';
+const LATEST_RELEASE_URL = 'https://api.github.com/repos/juljuliks/budget_app/releases/latest';
 
 export type Release = { version: string; apkUrl: string };
 
@@ -37,5 +37,5 @@ export function releaseOf(json: GithubRelease): Release | null {
 export async function fetchLatestRelease(): Promise<Release | null> {
   const res = await fetch(LATEST_RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' } });
   if (!res.ok) throw new Error(`releases: HTTP ${res.status}`);
-  return releaseOf(await res.json());
+  return releaseOf((await res.json()) as GithubRelease);
 }

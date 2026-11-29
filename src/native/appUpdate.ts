@@ -1,4 +1,4 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter, NativeModule, NativeModules } from 'react-native';
 
 // AppUpdateModule (android/.../update): a newer release's APK downloaded and handed to the system installer.
 type Native = {
@@ -18,7 +18,7 @@ export const canSelfUpdate = () => native != null;
 /** The APK into the app's cache; `onProgress` 0..100 (-1: the size isn't known). Resolves with the file's path. */
 export async function downloadApk(url: string, onProgress: (percent: number) => void): Promise<string> {
   if (!native) throw new Error('AppUpdate native module is missing');
-  const sub = new NativeEventEmitter(NativeModules.AppUpdate).addListener(
+  const sub = new NativeEventEmitter(NativeModules.AppUpdate as NativeModule).addListener(
     'AppUpdateProgress',
     (e: { percent: number }) => onProgress(e.percent),
   );

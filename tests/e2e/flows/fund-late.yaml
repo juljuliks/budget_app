@@ -2,14 +2,14 @@
 appId: com.budgetapp
 ---
 # the shade is opened by the hook
-- tapOn: ".*Одежда не успевает к .*"
+- tapOn: '.*Одежда не успевает к .*'
 - extendedWaitUntil:
-    visible: "Удалить категорию"
+    visible: 'Удалить категорию'
     timeout: 30000
 # the fund's card is under «В плане»
 - scrollUntilVisible:
-    element: "⚠ Не успеваете к .*"
+    element: '⚠ Не успеваете к .*'
     direction: DOWN
 - scrollUntilVisible:
-    element: "Копить .* к .*"
+    element: 'Копить .* к .*'
     direction: DOWN

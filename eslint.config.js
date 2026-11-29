@@ -53,24 +53,6 @@ const CORE_UI = [
 ];
 const CORE_MESSAGE = 'The core imports no UI: move the helper to src/shared/lib or into the core.';
 
-/**
- * Over the size limits since Prettier (REFACTOR_PLAN.md, stage 0): the same code took more lines. Warnings until the
- * file is split in stage 5 — then it leaves this list; a file is never added to it.
- */
-const OVERSIZE = [
-  'src/screens/operations/OperationsScreen.tsx',
-  'src/screens/stats/StatsHome.tsx',
-  'src/screens/stats/month/StatsView.tsx',
-  'src/screens/stats/month/parts/usePlanSheets.tsx',
-  'src/screens/stats/period/model/periodView.ts',
-  'src/screens/stats/period/parts/CategoryInfo.tsx',
-  'src/screens/stats/plan/model/planView.ts',
-  'src/screens/stats/plan/model/usePlanActions.ts',
-  'src/screens/stats/trends/parts/FundTrend.tsx',
-  'src/shared/ui/PressMenu.tsx',
-  'src/shared/ui/icons.tsx',
-];
-
 /** a rule set as warnings: turned into errors rule by rule while the code is cleaned up (REFACTOR_PLAN.md, stage 5) */
 const asWarnings = (rules = {}) =>
   Object.fromEntries(
@@ -79,13 +61,8 @@ const asWarnings = (rules = {}) =>
       (Array.isArray(v) ? v[0] : v) === 'off' || v === 0 ? v : Array.isArray(v) ? ['warn', ...v.slice(1)] : 'warn',
     ]),
   );
-/** the folders whose typescript-eslint warnings are all fixed: errors from now on (one layer at a time, stage 5) */
-const STRICT = [
-  'src/db/**/*.ts',
-  'src/entities/**/*.{ts,tsx}',
-  'src/features/**/*.{ts,tsx}',
-  'src/screens/**/*.{ts,tsx}',
-];
+/** typescript-eslint's rules: errors in all of src (its warnings fixed layer by layer, REFACTOR_PLAN.md stage 5) */
+const STRICT = ['src/**/*.{ts,tsx}'];
 
 /** strict TypeScript (REFACTOR_PLAN.md A5): typescript-eslint recommended-type-checked */
 const TYPE_CHECKED = tseslint.configs.recommendedTypeChecked.map((c) => ({
@@ -127,14 +104,6 @@ module.exports = tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/shared/ui/**'],
     rules: { 'app/text-button': 'error', 'app/text-input': 'error' },
-  },
-  {
-    files: OVERSIZE,
-    rules: {
-      'max-lines': ['warn', { max: 250, skipBlankLines: true, skipComments: true }],
-      'max-lines-per-function': ['warn', { max: 120, skipBlankLines: true, skipComments: true, IIFEs: true }],
-      'app/max-hook-lines': ['warn', { max: 100 }],
-    },
   },
   // the core (db, ingest, categorize, parsers, …): no React layers, no React; shared/lib and shared/navigation are fine
   {

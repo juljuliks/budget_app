@@ -31,7 +31,7 @@ export type TabParamList = {
 };
 
 /** Where the operations opened from somewhere else return: a tab, a page over them, or `'pages'` — the pages a link left (showOperationsFrom). */
-export type BackTarget =
+type BackTarget =
   keyof TabParamList | 'Merchants' | 'Categories' | 'Settings' | 'Banks' | 'Unparsed' | 'MessageTemplates' | 'pages';
 
 /** Screens pushed over the tab bar. */

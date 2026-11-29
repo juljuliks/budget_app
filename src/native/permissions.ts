@@ -24,5 +24,3 @@ export async function requestAppPermissions(): Promise<PermissionStatus> {
     notifications: Platform.Version < 33 || granted(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS),
   };
 }
-
-export default { requestAppPermissions };

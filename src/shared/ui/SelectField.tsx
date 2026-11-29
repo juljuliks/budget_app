@@ -40,6 +40,7 @@ export default function SelectField({ value, onPress, accessibilityLabel, disabl
         <ChevronDownIcon color={colors.muted} size={18} />
       </TouchableOpacity>
       {open ? (
+        // eslint-disable-next-line app/icon-touchable-hit-slop -- 52 pt wide, as tall as the field
         <TouchableOpacity
           style={styles.open}
           onPress={open.onPress}

@@ -35,7 +35,7 @@ export function wordsOf(body: string): Word[] {
     const text = m[0].slice(lead, m[0].length - trail);
     // a word of only punctuation ("·", "-") is nothing to mark; "*1234" keeps its digits
     if (!/[A-Za-zА-Яа-яЁёა-ჰ\d₾$€]/.test(text)) continue;
-    raw.push({ text, start: m.index! + lead, end: m.index! + m[0].length - trail });
+    raw.push({ text, start: m.index + lead, end: m.index + m[0].length - trail });
   }
   const joined: Word[] = [];
   for (const w of raw) {
@@ -61,8 +61,8 @@ function literal(text: string): string {
   let out = '';
   let at = 0;
   for (const m of text.matchAll(NUMBER_RE)) {
-    out += escape(text.slice(at, m.index!)) + NUMBER;
-    at = m.index! + m[0].length;
+    out += escape(text.slice(at, m.index)) + NUMBER;
+    at = m.index + m[0].length;
   }
   return (out + escape(text.slice(at))).replace(/\s+/g, '\\s+');
 }

@@ -7,10 +7,10 @@ appId: com.budgetapp
 - tapOn: "Покупка — 12\\.00.₾"
 - extendedWaitUntil:
     visible:
-      id: "tx-category"
+      id: 'tx-category'
     timeout: 30000
-- assertVisible: "NEWSHOP ›"
+- assertVisible: 'NEWSHOP ›'
 - tapOn:
-    id: "tx-category"
-- tapOn: ".*Кафе и рестораны"
-- assertVisible: "Категория «.*Кафе и рестораны» назначена"
+    id: 'tx-category'
+- tapOn: '.*Кафе и рестораны'
+- assertVisible: 'Категория «.*Кафе и рестораны» назначена'

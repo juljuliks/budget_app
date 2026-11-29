@@ -128,5 +128,5 @@ export function buttonAt(buttons: Point[], p: Point): number | null {
 }
 
 /** Moved this far from where it was pressed: a drag (release = choose), not a release in place (the buttons stay). */
-export const MOVED = 12;
+const MOVED = 12;
 export const movedFrom = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) > MOVED;

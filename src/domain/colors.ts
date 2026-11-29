@@ -25,7 +25,7 @@ export const UNTYPED_COLORS = PALETTE_ORDER.map((k) => PALETTES[k].shades[0]).co
  * Colors for untyped categories, in the order they are handed out: the base colors of the palettes no type uses
  * (and grey), then those palettes' other shades — so many untyped categories don't repeat a color.
  */
-export function untypedColors(typePalettes: string[]): string[] {
+function untypedColors(typePalettes: string[]): string[] {
   const free = PALETTE_ORDER.filter((k) => !typePalettes.includes(k));
   const pals = free.length > 0 ? free : PALETTE_ORDER;
   const out = pals.map((k) => PALETTES[k].shades[0]).concat(['#7a8b99']);
@@ -38,7 +38,7 @@ export const NEUTRAL_COLOR = '#c3c2b7';
 /** What "Без категории" is shown with, like a category's emoji. */
 export const NO_CATEGORY_EMOJI = '⚪️';
 
-export function isPaletteKey(v: string | null | undefined): v is PaletteKey {
+function isPaletteKey(v: string | null | undefined): v is PaletteKey {
   return !!v && v in PALETTES;
 }
 

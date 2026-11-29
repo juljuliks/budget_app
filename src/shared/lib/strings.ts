@@ -4,7 +4,6 @@ import type { NormPeriod } from '@/db/plans';
 // Shared wording, see GLOSSARY.md: one term per concept across the app.
 
 export const CANCEL = 'Отмена';
-export const SAVE = 'Сохранить';
 export const DELETE = 'Удалить';
 export const NO_CATEGORY = `${NO_CATEGORY_EMOJI} Без категории`;
 export const NO_SECTION = 'Без раздела';

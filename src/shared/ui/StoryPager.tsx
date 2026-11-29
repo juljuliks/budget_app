@@ -62,6 +62,7 @@ export default function StoryPager({ visible, title, pages, onClose, start = 0, 
             </ScrollView>
             {/* the side edges page as the buttons do */}
             {i > 0 ? (
+              // eslint-disable-next-line app/icon-touchable-hit-slop -- a side edge: the screen's height
               <TouchableOpacity
                 accessibilityRole="button"
                 style={[styles.edge, styles.left]}
@@ -70,6 +71,7 @@ export default function StoryPager({ visible, title, pages, onClose, start = 0, 
                 testID="story-back-edge"
               />
             ) : null}
+            {/* eslint-disable-next-line app/icon-touchable-hit-slop -- a side edge: the screen's height */}
             <TouchableOpacity
               accessibilityRole="button"
               style={[styles.edge, styles.right]}

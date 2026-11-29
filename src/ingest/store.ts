@@ -23,7 +23,7 @@ export type IncomingSms = {
 };
 
 /** The same operation reported by SMS and by push within this window is stored once. */
-export const CROSS_SOURCE_WINDOW_S = 15 * 60;
+const CROSS_SOURCE_WINDOW_S = 15 * 60;
 
 export type IngestResult =
   // not an operation: nothing kept, kept in "Не распознано" (`unparsed`) or dropped by a "hide such" template (`hidden`)

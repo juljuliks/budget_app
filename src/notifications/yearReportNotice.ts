@@ -7,10 +7,10 @@ import { formatWithCurrency } from '@/shared/lib/money';
 import { AMOUNTS_HIDDEN, REPORT_ACTION, REPORTS_CHANNEL_ID } from './monthReportNotice';
 
 /** 10:00 on 1 January after `year`. */
-export const yearReportTime = (year: number) => new Date(year + 1, 0, 1, 10).getTime();
+const yearReportTime = (year: number) => new Date(year + 1, 0, 1, 10).getTime();
 
 /** The notice of `year`: «Итоги 2026» — «Отложено 9 132 ₾ за год · 16% бюджета». */
-export async function yearNotice(
+async function yearNotice(
   year: number,
   currency: Currency,
   hide: boolean,

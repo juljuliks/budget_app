@@ -1,4 +1,4 @@
-import parseTbc from '../../src/parsers/tbc';
+import { parseTbc } from '../../src/parsers/tbc';
 import fixtures from '../fixtures/tbc_sms_fixtures.json';
 
 describe('TBC parser fixtures', () => {

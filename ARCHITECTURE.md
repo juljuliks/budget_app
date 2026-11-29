@@ -6,9 +6,8 @@ Feature-Sliced Design (FSD-lite): без слоёв processes и widgets — д�
 Часть 1 — правила: их проверяет `npm run lint` (`eslint.config.js`; свои правила — лимит хука, доступность — в
 `eslint-rules/`), ошибка останавливает релиз в CI. Предупреждения — строгий TypeScript (typescript-eslint
 recommended-type-checked) и доступность: их список на начало рефакторинга — `docs/refactor/lint-baseline.txt`, правило
-становится ошибкой, когда его список пуст ([REFACTOR_PLAN.md](REFACTOR_PLAN.md)). Файлы, которые после Prettier
-вышли за размеры, — список `OVERSIZE` в `eslint.config.js` (предупреждения до деления на этапе 5; новые туда не
-добавляются). Формат — Prettier (`npm run format`, ширина 120), CI проверяет. Часть 2 — как код перешёл на эти слои
+становится ошибкой, когда его список пуст ([REFACTOR_PLAN.md](REFACTOR_PLAN.md)). Размеры — ошибка во всех файлах
+(исключений нет: вышедшие за них после Prettier поделены на этапе 5). Формат — Prettier (`npm run format`, ширина 120), CI проверяет. Часть 2 — как код перешёл на эти слои
 (история).
 
 ## 1. Правила
@@ -102,8 +101,8 @@ app/text-button -- <почему>` на месте.
 Ошибки — одним образцом: промис кончается `.catch(toastFailure('что', ТЕКСТ))` (записано в лог и сказано красным
 тостом), тихих `catch` нет. Обработчик кнопки — обычная функция: форма — `submitForm` (сама ловит), кнопка шита-вопроса
 (`sheetAlert`) может быть `async` — его ошибку ловит `sheetAlert`; иначе `() => { work().catch(toastFailure(…)) }`.
-В `db`, `entities`, `features` и `screens` правила typescript-eslint (`any`, промисы, лишние `!`) — ошибки (`STRICT` в
-`eslint.config.js`), дальше — `shared`, `app` и ядро.
+Во всём `src` правила typescript-eslint (`any`, промисы, лишние `!`) — ошибки (`STRICT` в `eslint.config.js`). Фоновая
+работа без запроса пользователя (запуск, уведомления) — ошибка только в лог: `.catch((e) => console.error(…))`.
 
 ### Импорты
 

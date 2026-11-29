@@ -3,7 +3,7 @@
 import { getSetting, setSetting } from '../db/settings';
 
 /** How often a copy is made. */
-export const AUTO_BACKUP_DAYS = 7;
+const AUTO_BACKUP_DAYS = 7;
 /** How many automatic copies the folder keeps: the newest and the one before (a damage noticed late can be undone). */
 export const AUTO_BACKUP_KEEP = 2;
 /** The automatic copies' names: budget-auto-2026-10-11-1332.db (the manual ones are budget-2026-10-11.db). */

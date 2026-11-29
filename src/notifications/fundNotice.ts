@@ -10,7 +10,7 @@ import { formatMoneyWithCurrency } from '@/shared/lib/money';
 import { hideNotificationAmounts } from '../native/appLock';
 
 /** The notice's lines; null — not a fund's operation. */
-export async function fundNoticeFor(txId: number, hide: boolean): Promise<{ title: string; body: string } | null> {
+async function fundNoticeFor(txId: number, hide: boolean): Promise<{ title: string; body: string } | null> {
   const db = await getDb();
   const tx = await db.get<{
     amount_minor: number;

@@ -21,7 +21,7 @@ export function shiftGridMonth({ y, m }: GridMonth, delta: number): GridMonth {
 export function monthWeeks({ y, m }: GridMonth): Array<Array<DayKey | null>> {
   const lead = (new Date(y, m, 1).getDay() + 6) % 7; // Monday = 0
   const days = new Date(y, m + 1, 0).getDate();
-  const out: Array<DayKey | null> = Array(lead).fill(null);
+  const out = Array<DayKey | null>(lead).fill(null);
   for (let d = 1; d <= days; d++) out.push(dayKeyOf(new Date(y, m, d)));
   while (out.length % 7) out.push(null);
   return Array.from({ length: out.length / 7 }, (_, r) => out.slice(r * 7, r * 7 + 7));

@@ -22,5 +22,3 @@ export function normalizeMerchant(raw: string): string {
   }
   return tokens.join(' ');
 }
-
-export default normalizeMerchant;

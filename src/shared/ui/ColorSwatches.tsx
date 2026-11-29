@@ -57,6 +57,8 @@ export default function ColorSwatches({ options, value, onChange, onAuto, onCust
           accessibilityRole="button"
           key={c}
           style={[styles.ring, value === c && styles.selected]}
+          // 38 with its ring, 6 apart: 44 without overlapping
+          hitSlop={3}
           onPress={() => onChange(c)}
           accessibilityLabel={`Цвет ${options.indexOf(c) + 1} из ${options.length}`}
           accessibilityState={{ selected: value === c }}

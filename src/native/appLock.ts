@@ -15,7 +15,7 @@ export type LockState = {
   /** seconds to wait after too many wrong PINs */
   waitS: number;
 };
-export type PinCheck = { ok: boolean; left: number; waitS: number };
+type PinCheck = { ok: boolean; left: number; waitS: number };
 /** 'pin': "Ввести PIN-код" pressed; 'error': no sensor or too many tries */
 export type BiometricResult = 'ok' | 'pin' | 'cancel' | 'error';
 
@@ -65,6 +65,7 @@ export const memoryLock = {
   },
 };
 
+/* eslint-disable @typescript-eslint/require-await -- answers as the native module does: with promises */
 const memory: Native = {
   get pin() {
     return memoryLock.pin !== null;
@@ -115,6 +116,7 @@ const memory: Native = {
     return memoryLock.nextBiometric;
   },
 };
+/* eslint-enable @typescript-eslint/require-await */
 
 const native = (NativeModules.AppLock as Native | undefined) ?? memory;
 

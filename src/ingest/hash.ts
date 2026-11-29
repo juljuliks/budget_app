@@ -79,5 +79,3 @@ export function sha256Hex(input: string): string {
 
   return Array.from(H, (x) => x.toString(16).padStart(8, '0')).join('');
 }
-
-export default sha256Hex;

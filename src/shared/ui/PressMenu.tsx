@@ -45,20 +45,8 @@ const HELD_SCALE = 0.96;
 // a tap: the same shrink, quicker, and back — only a long press opens the buttons
 const TAP_SHRINK = 90;
 
-/**
- * A row with a long press: its actions as round buttons in an arc over the finger (four — a cross around it on a plate, labels outside, DPad). Moved onto one and released — it is
- * done (the one under the finger grows, a short vibration); released away from them — nothing; released in place —
- * they stay, a tap picks one, a tap outside closes them. A tap only shrinks the row quickly and back (one action — it is
- * done); held, the row shrinks towards the long press. TalkBack: the same actions as the row's actions.
- */
-export default function PressMenu({ actions, style, accessibilityHint, testID, children }: Props) {
-  const { width, height } = useWindowDimensions();
-  const lockScroll = useScrollLock();
-  const [open, setOpen] = useState<Open | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
-  // read by the touch handlers, which run between renders
-  const ref = useRef<Open | null>(null);
-  const hoverRef = useRef<number | null>(null);
+/** The row's shrink: towards the long press while held, a quick pulse on a tap. */
+function usePressScale() {
   const scale = useRef(new Animated.Value(1)).current;
 
   const shrink = () =>
@@ -87,6 +75,24 @@ export default function PressMenu({ actions, style, accessibilityHint, testID, c
       pulsing.current = false;
     });
   };
+  return { scale, shrink, restore, pulse };
+}
+
+/**
+ * A row with a long press: its actions as round buttons in an arc over the finger (four — a cross around it on a plate, labels outside, DPad). Moved onto one and released — it is
+ * done (the one under the finger grows, a short vibration); released away from them — nothing; released in place —
+ * they stay, a tap picks one, a tap outside closes them. A tap only shrinks the row quickly and back (one action — it is
+ * done); held, the row shrinks towards the long press. TalkBack: the same actions as the row's actions.
+ */
+export default function PressMenu({ actions, style, accessibilityHint, testID, children }: Props) {
+  const { width, height } = useWindowDimensions();
+  const lockScroll = useScrollLock();
+  const [open, setOpen] = useState<Open | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  // read by the touch handlers, which run between renders
+  const ref = useRef<Open | null>(null);
+  const hoverRef = useRef<number | null>(null);
+  const { scale, shrink, restore, pulse } = usePressScale();
 
   const close = () => {
     ref.current = null;
@@ -171,6 +177,7 @@ export default function PressMenu({ actions, style, accessibilityHint, testID, c
         {children}
       </TouchableOpacity>
       <Modal visible={open !== null} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+        {/* eslint-disable-next-line app/icon-touchable-hit-slop -- the backdrop: the whole screen */}
         <Pressable accessibilityRole="button" style={styles.backdrop} onPress={close} accessibilityLabel="Закрыть" />
         {/* four: a cross close around the finger, on a plate of its shape; two or three: round buttons in an arc */}
         {open?.buttons.length === 4 ? (

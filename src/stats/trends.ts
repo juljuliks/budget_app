@@ -6,11 +6,11 @@ import { DayKey, dayKeyOf, daysInMonth, parseDayKey } from '@/shared/lib/dateRan
 /** How many past months the usual spending is the median of (those tracked)… */
 export const USUAL_MONTHS = 6;
 /** …at least this many: fewer — no usual yet */
-export const USUAL_MIN_MONTHS = 3;
+const USUAL_MIN_MONTHS = 3;
 /** A change worth showing: at least this % of the usual… */
-export const NOTABLE_PCT = 30;
+const NOTABLE_PCT = 30;
 /** …and at least this much (minor units of the currency shown)… */
-export const NOTABLE_MIN = 3000;
+const NOTABLE_MIN = 3000;
 // …and past each of the tracked months by the same days (more than the most or less than the least): early in a month
 // its few days swing from month to month, and one purchase isn't a change
 

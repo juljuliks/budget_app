@@ -10,5 +10,3 @@ export async function buildCategorySuggestions(kind: string, limit: number) {
   // "Пополнение счёта" is for deposits only
   return all.filter((c) => isTransferCategory(c) === wantTransfer && c.system !== 'topup').slice(0, limit);
 }
-
-export default { buildCategorySuggestions };

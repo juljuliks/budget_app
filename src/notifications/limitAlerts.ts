@@ -13,7 +13,7 @@ import { MONTHS_NOM } from '@/shared/lib/dates';
 // for the plan, per rhythm window for the limit — remembered in app_settings. Only "траты с лимитом".
 
 /** Настройки → «Уведомлять о лимитах»; on unless turned off. */
-export const LIMIT_ALERTS_SETTING = 'limit_alerts';
+const LIMIT_ALERTS_SETTING = 'limit_alerts';
 
 export async function limitAlertsEnabled(): Promise<boolean> {
   return (await getSetting(LIMIT_ALERTS_SETTING)) !== 'off';

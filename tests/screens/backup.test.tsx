@@ -62,7 +62,6 @@ const mockDrive = {
 jest.mock('../../src/native/drive', () => ({
   signedInAccount: () => mockDrive.signedIn(),
   signInGoogle: () => mockDrive.signIn(),
-  signOutGoogle: async () => true,
   uploadCopy: (name: string, title: string, keep: number) => mockDrive.upload(name, title, keep),
   cloudCopies: () => mockDrive.list(),
   downloadCopy: (id: string, name: string) => mockDrive.download(id, name),

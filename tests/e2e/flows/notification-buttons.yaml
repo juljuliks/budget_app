@@ -12,4 +12,4 @@ appId: com.budgetapp
     from:
       text: "Покупка — 12\\.00.₾"
     direction: DOWN
-- tapOn: "🛒 Продукты"
+- tapOn: '🛒 Продукты'

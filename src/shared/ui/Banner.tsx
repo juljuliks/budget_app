@@ -3,7 +3,7 @@ import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from '
 import { colors } from '../theme/theme';
 import { font, radius, space, weight } from '../theme/tokens';
 
-export type BannerTone = 'warn' | 'info' | 'neutral' | 'ok';
+type BannerTone = 'warn' | 'info' | 'neutral' | 'ok';
 
 type Props = {
   /** warn — yellow (something to do), info — blue (an offer), neutral — grey (a note), ok — green (all is well) */

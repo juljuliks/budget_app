@@ -1,4 +1,4 @@
-import parseTbc from '../../src/parsers/tbc';
+import { parseTbc } from '../../src/parsers/tbc';
 import { normalizeMerchant } from '../../src/parsers/normalize';
 import { resolveOccurredAt } from '../../src/ingest/ingest';
 

@@ -13,10 +13,10 @@ import { toastFailure } from './toast';
  * - `text`: the title alone in the accent — a small action in a header, a toolbar or a card ("Сбросить все",
  *   "＋ Добавить описание"); `muted` — grey ("Не сейчас"). A link to another place is `TextLink` («… ›»).
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'cancel' | 'text';
+type ButtonVariant = 'primary' | 'secondary' | 'cancel' | 'text';
 
 /** A button's action; an async one's failure is logged and said in a red toast ("Не удалось сохранить"). */
-export type Press = () => void | Promise<void>;
+type Press = () => void | Promise<void>;
 
 type Props = {
   title: string;

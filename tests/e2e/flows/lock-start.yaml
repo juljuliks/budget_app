@@ -3,13 +3,13 @@ appId: com.budgetapp
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Введите PIN-код"
+    visible: 'Введите PIN-код'
     timeout: 60000
-- assertNotVisible: "Меню"
-- tapOn: "1"
-- tapOn: "2"
-- tapOn: "3"
-- tapOn: "4"
+- assertNotVisible: 'Меню'
+- tapOn: '1'
+- tapOn: '2'
+- tapOn: '3'
+- tapOn: '4'
 - extendedWaitUntil:
-    visible: "Меню"
+    visible: 'Меню'
     timeout: 15000

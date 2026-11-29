@@ -5,14 +5,14 @@ appId: com.budgetapp
     permissions:
       android.permission.READ_SMS: allow
 - extendedWaitUntil:
-    visible: "Меню"
+    visible: 'Меню'
     timeout: 60000
-- tapOn: "Меню"
-- tapOn: "Настройки"
-- tapOn: "Банки"
-- tapOn: "Импорт SMS из телефона"
-- tapOn: "Всё время"
+- tapOn: 'Меню'
+- tapOn: 'Настройки'
+- tapOn: 'Банки'
+- tapOn: 'Импорт SMS из телефона'
+- tapOn: 'Всё время'
 - extendedWaitUntil:
-    visible: "SMS банка не найдены"
+    visible: 'SMS банка не найдены'
     timeout: 10000
-- assertVisible: "За этот период в телефоне нет SMS от банков, которые читаются.*"
+- assertVisible: 'За этот период в телефоне нет SMS от банков, которые читаются.*'

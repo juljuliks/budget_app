@@ -111,6 +111,7 @@ export async function scheduleMonthReports(now = new Date()) {
       );
     }
     // «Итоги года» on 1 January
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded when needed: not in the headless SMS task
     const { scheduleYearReport } = require('./yearReportNotice') as typeof import('./yearReportNotice');
     await scheduleYearReport(now, currency, hide);
   } catch (e) {

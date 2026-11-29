@@ -10,7 +10,7 @@ type Toast = { id: number; message: string; error: boolean; action?: ToastAction
 const SHOW_MS = 2500;
 const ERROR_MS = 3500;
 /** with a button ("Отменить"): time to change one's mind, shown as a bar running out at the bottom */
-export const ACTION_MS = 10_000;
+const ACTION_MS = 10_000;
 
 let current: Toast | null = null;
 let nextId = 1;

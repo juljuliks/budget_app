@@ -12,9 +12,9 @@ import { median, monthBars } from './trends';
 export type TrendKind = 'none' | 'fund' | 'subs' | 'rare' | 'frequent' | 'few';
 
 /** the full months before this one counted for the frequency */
-export const KIND_MONTHS = 6;
+const KIND_MONTHS = 6;
 /** fewer full months spent in: too little to tell (few) */
-export const KIND_MIN_MONTHS = 2;
+const KIND_MIN_MONTHS = 2;
 /** a month's operations (the median) up to which it is rare; 2.5 (between 2 and 3) is frequent: no flip at the border */
 const RARE_UP_TO = 2;
 /** payments this close to the one before are one amount (a run); "сумма почти одна" (rent) — at most two runs */

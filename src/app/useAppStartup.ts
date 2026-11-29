@@ -35,12 +35,15 @@ function openedByNotification() {
     .catch((e) => console.error('initial notification failed', e));
 }
 
+/** What runs in the background at start: its failure only logged (no one asked for it, nothing to say). */
+const logged = (what: string) => (e: unknown) => console.error(`${what} failed`, e);
+
 export function useAppStartup() {
   useEffect(() => {
-    createNotificationChannel();
+    createNotificationChannel().catch(logged('createNotificationChannel'));
     // which banks' SMS and pushes the native side lets through
     syncNativeBanks().catch((e) => console.error('banks sync failed', e));
-    requestAppPermissions().catch(() => {});
+    requestAppPermissions().catch(logged('requestAppPermissions'));
     // refunds that came before their merchant had a category (or before this existed) get one
     autoCategorizeRefunds()
       .then((n) => {
@@ -63,28 +66,28 @@ export function useAppStartup() {
     });
 
     // the month's report on the 1st: scheduled now and re-scheduled after every change of the operations
-    scheduleMonthReports();
+    scheduleMonthReports().catch(logged('scheduleMonthReports'));
     // a fund that stopped making it while the app was closed (a new month, the spending)
-    notifyFundsLate();
+    notifyFundsLate().catch(logged('notifyFundsLate'));
     // a fund that stopped making it by its date: said once (the plan, the budget, the % of 🔒 changed it)
     const offReport = onTransactionsChanged(() => {
-      scheduleMonthReports();
-      notifyFundsLate();
+      scheduleMonthReports().catch(logged('scheduleMonthReports'));
+      notifyFundsLate().catch(logged('notifyFundsLate'));
     });
 
     // the weekly automatic copy, if it is on and due: on start and on coming back (the app is seldom started anew)
-    runAutoBackupIfDue();
+    runAutoBackupIfDue().catch(logged('runAutoBackupIfDue'));
     // a newer release on GitHub: a toast with «Обновить», once per version (asked at most every few hours)
-    offerUpdate();
+    offerUpdate().catch(logged('offerUpdate'));
     // the bank's templates from Remote Config (a new message format read without a release)
-    syncRemoteTemplates();
+    syncRemoteTemplates().catch(logged('syncRemoteTemplates'));
     // a press handled by the background handler may have queued a screen while we were in background
     const appState = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;
       openedByNotification();
       flushPendingNavigation();
-      runAutoBackupIfDue();
-      offerUpdate();
+      runAutoBackupIfDue().catch(logged('runAutoBackupIfDue'));
+      offerUpdate().catch(logged('offerUpdate'));
     });
 
     return () => {

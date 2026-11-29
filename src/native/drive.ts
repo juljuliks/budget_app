@@ -2,7 +2,7 @@ import { NativeModules } from 'react-native';
 import { whileOutside } from './appLock';
 
 // DriveModule (android/.../backup): the Google account and the app's own hidden folder on its Google Drive.
-export type CloudCopy = { id: string; name: string; createdTime: string; size: number };
+type CloudCopy = { id: string; name: string; createdTime: string; size: number };
 type Native = {
   signedIn(): Promise<string | null>;
   signIn(): Promise<string | null>;
@@ -23,8 +23,6 @@ export const signedInAccount = () => (native ? native.signedIn() : Promise.resol
 
 /** The system's account picker: the email, or null if cancelled. */
 export const signInGoogle = () => whileOutside(() => need().signIn());
-
-export const signOutGoogle = () => need().signOut();
 
 /** The file `name` of the app's files dir to the app's folder as `title`; then the newest `keep` stay. The file goes. */
 export const uploadCopy = (name: string, title: string, keep: number) => need().upload(name, title, keep);

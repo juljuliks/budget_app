@@ -1,4 +1,4 @@
-import parseTbc, { isNotOperation, parseTbcBalance } from '../parsers/tbc';
+import { isNotOperation, parseTbc, parseTbcBalance } from '../parsers/tbc';
 import { recordBalance } from '../db/balance';
 import { getDb, Db } from '../db';
 import { bankOfSender } from '../domain/banks';
@@ -6,7 +6,7 @@ import { emitTransactionsChanged } from '../domain/events';
 import { IncomingSms, IngestResult, resolveOccurredAt, store } from './store';
 import { readByTemplates } from './byTemplate';
 
-export { CROSS_SOURCE_WINDOW_S, resolveOccurredAt, smsHash } from './store';
+export { resolveOccurredAt } from './store';
 export type { IncomingSms, IngestResult } from './store';
 
 /**
@@ -47,5 +47,3 @@ export async function ingestSms(sms: IncomingSms, opts: { quiet?: boolean; db?: 
   if (res.status === 'inserted') changed();
   return res;
 }
-
-export default ingestSms;

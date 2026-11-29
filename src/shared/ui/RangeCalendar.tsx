@@ -6,7 +6,7 @@ import { gridMonthOf, gridStyles, MonthHeader, monthWeeks, shiftGridMonth } from
 import { font, radius, space, weight } from '../theme/tokens';
 
 export type { DayRange } from '../lib/dateRange';
-export { formatRange, rangeToUnix } from '../lib/dateRange';
+export { formatRange } from '../lib/dateRange';
 
 type Props = {
   value: DayRange | null;

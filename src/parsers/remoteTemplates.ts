@@ -5,7 +5,7 @@ import type { Kind } from '../domain/types';
 import { matchTemplate, readByTemplate, type TemplateSpec } from './template';
 
 /** The shape of the parameter this build understands; another one — ignored whole (an older app, a newer schema). */
-export const REMOTE_SCHEMA = 1;
+const REMOTE_SCHEMA = 1;
 
 export type RemoteTemplate = {
   /** stable name, e.g. "tbc-sms-purchase-2026-12" */
@@ -43,7 +43,7 @@ function check(raw: unknown): RemoteTemplate | string {
     return `${key}: bad pattern`;
   }
   if (typeof t.example !== 'string' || !t.example) return `${key}: no example`;
-  const spec = { pattern: t.pattern, slots: t.slots } as TemplateSpec;
+  const spec: TemplateSpec = { pattern: t.pattern, slots: t.slots as TemplateSpec['slots'] };
   // it must read the message it was made from
   const reads = kind ? !!readByTemplate(spec, kind, t.example) : !!matchTemplate(spec, t.example);
   if (!reads) return `${key}: doesn't read its example`;
@@ -54,7 +54,7 @@ function check(raw: unknown): RemoteTemplate | string {
 export function parseRemoteTemplates(json: string): { templates: RemoteTemplate[]; dropped: string[] } {
   let data: { schema?: unknown; templates?: unknown };
   try {
-    data = JSON.parse(json);
+    data = JSON.parse(json) as typeof data;
   } catch {
     return { templates: [], dropped: ['not JSON'] };
   }

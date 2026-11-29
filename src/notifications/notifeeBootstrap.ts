@@ -20,7 +20,7 @@ export async function createNotificationChannel() {
       name: 'Отчёт за месяц',
       importance: AndroidImportance.DEFAULT,
     });
-  } catch (e) {
+  } catch {
     // ignore on non-Android or if not available during tests
   }
 }
@@ -37,5 +37,3 @@ notifee.onBackgroundEvent(async ({ type, detail }) => {
     console.error('notifee background action failed', err);
   }
 });
-
-export default { createNotificationChannel };
