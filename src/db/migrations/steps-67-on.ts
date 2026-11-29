@@ -179,4 +179,7 @@ export const STEPS_67_ON: MigrationStep[][] = [
     'ALTER TABLE plan_months ADD COLUMN locked_taken_minor INTEGER NOT NULL DEFAULT 0 CHECK (locked_taken_minor >= 0)',
     lockedPct,
   ],
+  // 73: the spending of a period (the stats, the norms, the reports read spend_parts by kind and date): a kind's
+  // operations of those dates found at once, not every purchase read and the dates checked one by one
+  ['CREATE INDEX IF NOT EXISTS idx_tx_kind_occurred ON transactions(kind, occurred_at)'],
 ];

@@ -2,6 +2,7 @@
 // at the right), back on scrolling up or at the top.
 import { useEffect, useRef, useState } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { useStableCallback } from './useStableCallback';
 
 /** a move this small either way changes nothing */
 const SLOP = 8;
@@ -14,13 +15,14 @@ export function useFabOnScroll(resetKey?: string) {
     last.current = 0;
     setShown(true);
   }, [resetKey]);
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  // the same function every render: the list it's given to is memoized
+  const onScroll = useStableCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     const dy = y - last.current;
     if (Math.abs(dy) < SLOP) return;
     last.current = y;
     const show = dy < 0 || y <= 0;
     if (show !== shown) setShown(show);
-  };
+  });
   return { shown, onScroll };
 }

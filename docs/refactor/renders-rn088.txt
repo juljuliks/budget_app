@@ -1,0 +1,65 @@
+Операции — прокрутка вниз и вверх: 1360
+    369  View
+    170  VirtualizedListCellContextProvider
+    168  CellRenderer
+    100  ItemWithSeparator
+     94  TouchableOpacity
+     92  Text
+     92  C
+     48  Animated(View)
+     47  PressabilityDebugView
+     34  OperationsSectionHeader
+     34  ChevronRightIcon
+     14  BottomSheet
+Операции — вторая страница: 3367
+    934  View
+    410  VirtualizedListCellContextProvider
+    406  CellRenderer
+    268  Text
+    254  TouchableOpacity
+    242  ItemWithSeparator
+    208  C
+    127  Animated(View)
+    127  PressabilityDebugView
+     82  OperationsSectionHeader
+     82  ChevronRightIcon
+     28  BottomSheet
+Операции — выбор: зажать SPAR, тап WOLT: 2525
+    791  View
+    278  TouchableOpacity
+    262  Text
+    170  VirtualizedListCellContextProvider
+    168  CellRenderer
+    147  Animated(View)
+    140  PressabilityDebugView
+    104  C
+    100  ItemWithSeparator
+     85  Checkbox
+     51  TransactionItem
+     34  OperationsSectionHeader
+Статистика — вкладки «План» и «Траты»: 734
+    212  View
+     62  TouchableOpacity
+     60  C
+     58  Text
+     49  Animated(View)
+     33  PressabilityDebugView
+     31  Modal
+     29  BottomSheet
+      7  TextInputModal
+      6  NavigationProvider
+      5  PlanAmountModal
+      4  SavingsLessSheet
+Бюджет месяца — ввод 3000 по цифре: 627
+    210  View
+     80  Text
+     66  TouchableOpacity
+     56  Animated(View)
+     33  PressabilityDebugView
+     24  C
+     14  Modal
+     10  BottomSheet
+      8  Anonymous
+      8  Button
+      5  ChevronDownIcon
+      4  BudgetSheet

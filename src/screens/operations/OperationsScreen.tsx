@@ -13,7 +13,7 @@ import { useStableCallback } from '@/shared/lib/useStableCallback';
 import { useFabOnScroll } from '@/shared/lib/useFabOnScroll';
 import Fab from '@/shared/ui/Fab';
 import { colors } from '@/shared/theme/theme';
-import { useDaySpent } from './model/listData';
+import { Section, useDaySpent } from './model/listData';
 import { useOperationsState } from './model/useOperationsState';
 import BulkBar from './parts/BulkBar';
 import FilterSheets from './parts/FilterSheets';
@@ -49,6 +49,16 @@ export default function OperationsScreen() {
     selecting ? sel.toggle(tx.id) : openTransaction(tx.id),
   );
   const onLongPressRow = useStableCallback((tx: TransactionRow) => sel.start(tx.id));
+  // the section headers' (memoized too)
+  const onToggleGroup = useStableCallback((section: Section) => {
+    (section.group ? sel.toggleGroup(section.key) : sel.toggleGroup(section.key, section.dayStart)).catch(
+      toastFailure(section.group ? 'select group' : 'select day', LOAD_FAILED),
+    );
+  });
+  // the stats tab with this day picked
+  const onOpenDay = useStableCallback((dayStart: number) =>
+    guardLeave(() => route.tabNavigation.navigate('Stats', { day: dayStart, nonce: Date.now(), from: 'Transactions' })),
+  );
 
   if (list.loading) {
     return (
@@ -74,17 +84,8 @@ export default function OperationsScreen() {
         groupIds={list.groupIds}
         daySpent={daySpent}
         currency={currency}
-        onToggleGroup={(section) => {
-          (section.group ? sel.toggleGroup(section.key) : sel.toggleGroup(section.key, section.dayStart)).catch(
-            toastFailure(section.group ? 'select group' : 'select day', LOAD_FAILED),
-          );
-        }}
-        // the stats tab with this day picked
-        onOpenDay={(dayStart) =>
-          guardLeave(() =>
-            route.tabNavigation.navigate('Stats', { day: dayStart, nonce: Date.now(), from: 'Transactions' }),
-          )
-        }
+        onToggleGroup={onToggleGroup}
+        onOpenDay={onOpenDay}
         onPressRow={onPressRow}
         onLongPressRow={selecting ? undefined : onLongPressRow}
         loadMore={list.loadMore}

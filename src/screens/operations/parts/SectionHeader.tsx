@@ -13,31 +13,34 @@ import { font, space, weight } from '@/shared/theme/tokens';
 type Props = {
   section: Section;
   selecting: boolean;
-  /** every operation of a group or a day, once its checkbox was first ticked */
-  ids: number[] | undefined;
-  selected: Set<number>;
+  /** all its operations selected (headerChecked): only a header whose answer changed redraws */
+  checked: boolean;
+  /** a day's operations: all of them, once its checkbox was first ticked (else the ones loaded) */
+  count: number;
   /** a day's spending (by day only) */
   spent: number;
   currency: string;
-  onToggle: () => void;
+  /** the same function every render (with the section): the headers are memoized */
+  onToggle: (section: Section) => void;
   /** the stats of this day */
-  onOpenDay: () => void;
+  onOpenDay: (dayStart: number) => void;
 };
 
 /** A section's header in the operations list: a group's title, count and total, or a day's with its spending. */
-export default function OperationsSectionHeader({
-  section,
-  selecting,
-  ids,
-  selected,
-  spent,
-  currency,
-  onToggle,
-  onOpenDay,
-}: Props) {
+/**
+ * A section's operations all selected: a group's — once its checkbox was first ticked (`ids`, all of them); a day's — its
+ * ids if known, else the ones loaded.
+ */
+export function headerChecked(section: Section, ids: number[] | undefined, selected: Set<number>): boolean {
+  if (ids) return ids.every((id) => selected.has(id));
+  return !section.group && section.data.every((r) => selected.has(r.id));
+}
+
+export default React.memo(OperationsSectionHeader);
+
+function OperationsSectionHeader({ section, selecting, checked, count, spent, currency, onToggle, onOpenDay }: Props) {
   const g = section.group;
   if (g) {
-    const checked = !!ids && ids.every((id) => selected.has(id));
     const n = g.count;
     return (
       <View style={[formStyles.sectionHeader, styles.header]}>
@@ -45,7 +48,7 @@ export default function OperationsSectionHeader({
         {selecting && n > 1 ? (
           <TouchableOpacity
             testID={`group-checkbox-${section.title}`}
-            onPress={onToggle}
+            onPress={() => onToggle(section)}
             hitSlop={10}
             accessibilityRole="checkbox"
             accessibilityState={{ checked }}
@@ -60,15 +63,13 @@ export default function OperationsSectionHeader({
       </View>
     );
   }
-  const checked = ids ? ids.every((id) => selected.has(id)) : section.data.every((r) => selected.has(r.id));
-  const count = ids?.length ?? section.data.length;
   return (
     <View style={[formStyles.sectionHeader, styles.header]}>
       {/* selecting: the day's operations at once (as a group's; one operation has its own) */}
       {selecting && count > 1 ? (
         <TouchableOpacity
           testID={`day-checkbox-${section.key}`}
-          onPress={onToggle}
+          onPress={() => onToggle(section)}
           hitSlop={10}
           accessibilityRole="checkbox"
           accessibilityState={{ checked }}
@@ -85,7 +86,7 @@ export default function OperationsSectionHeader({
       ) : null}
       <TouchableOpacity
         accessibilityRole="button"
-        onPress={onOpenDay}
+        onPress={() => onOpenDay(section.dayStart)}
         hitSlop={10}
         accessibilityLabel={`Траты за день: ${section.title}`}
       >

@@ -9,7 +9,7 @@ import { LOAD_FAILED } from '@/shared/lib/strings';
 import { colors } from '@/shared/theme/theme';
 import { toastFailure } from '@/shared/ui/toast';
 import type { Row, Section } from '../model/listData';
-import SectionHeader from './SectionHeader';
+import SectionHeader, { headerChecked } from './SectionHeader';
 import { space } from '@/shared/theme/tokens';
 import Empty from '@/shared/ui/Empty';
 import Loading from '@/shared/ui/Loading';
@@ -23,6 +23,7 @@ type Props = {
   groupIds: Map<string, number[]>;
   daySpent: Map<string, number>;
   currency: Currency;
+  /** the same functions every render (useStableCallback): the section headers are memoized */
   onToggleGroup: (section: Section) => void;
   onOpenDay: (dayStart: number) => void;
   /** the row handlers: the same functions every render (useStableCallback), or every row redraws */
@@ -40,7 +41,9 @@ type Props = {
 };
 
 /** The operations by sections (days or groups), a page at a time while scrolling, pull to refresh. */
-export default function OperationsList(p: Props) {
+export default React.memo(OperationsList);
+
+function OperationsList(p: Props) {
   const { onPressRow, onLongPressRow, selecting, selected } = p;
   // several banks read: each row says whose it is
   const { several } = useBanks();
@@ -74,12 +77,12 @@ export default function OperationsList(p: Props) {
         <SectionHeader
           section={section}
           selecting={p.selecting}
-          ids={p.groupIds.get(section.key)}
-          selected={p.selected}
+          checked={p.selecting && headerChecked(section, p.groupIds.get(section.key), p.selected)}
+          count={p.groupIds.get(section.key)?.length ?? section.data.length}
           spent={p.daySpent.get(section.key) ?? 0}
           currency={p.currency}
-          onToggle={() => p.onToggleGroup(section)}
-          onOpenDay={() => p.onOpenDay(section.dayStart)}
+          onToggle={p.onToggleGroup}
+          onOpenDay={p.onOpenDay}
         />
       )}
       renderItem={renderItem}

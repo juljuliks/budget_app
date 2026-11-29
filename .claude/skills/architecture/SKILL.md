@@ -35,6 +35,8 @@ model: haiku
    (`font.body`, `weight.semibold`, `space[12]`, `radius.md`, круг — `radius.pill`), литералы ловит `app/theme-tokens`; месяцы и дни недели — `shared/lib/dates.ts`, не новая копия.
 7. Списки и статистика: строка длинного списка — `React.memo`, обработчики стабильные (`useStableCallback`); новый
    расчёт статистики — одной выборкой, не `periodStats` в цикле: бюджет запросов — `tests/logic/statsQueries.test.ts`.
+   Число перерисовок ключевых действий — пороги `MAX` в `tests/screens/renders.test.tsx`: превысило — искать обработчик,
+   созданный заново, или потерянный `memo` (в сообщении — самые частые компоненты).
 8. Загрузка экрана: пока данных нет — `Loading`; `useLoadFailed`, упало — `<Loading failed onRetry={load} />`, не тост и
    не вечный спиннер; `Empty` — только когда данные пришли (не загружено — `null`, не `[]`). Ошибка действия — тост
    (`.catch(toastFailure(…))`), фоновая работа — в лог.

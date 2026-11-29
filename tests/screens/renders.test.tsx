@@ -1,8 +1,8 @@
 // D1 (REFACTOR_PLAN.md): how many renders the key screens make on an action — «Операции» scrolled and selecting,
 // «Статистика» switching its tab, the budget's sheet while typing. The numbers at the start of the refactor are in
-// docs/refactor/renders-before.txt (RENDERS_OUT=<file> writes them); stage 6 turns them into thresholds.
+// docs/refactor/renders-before.txt (RENDERS_OUT=<file> writes them); after stage 6 — renders-after.txt, and MAX below.
 import fs from 'fs';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { countRenders, longPress, openApp, openBudget, Renders, screen, scrollTo, tap } from './app';
 import { base, ops } from '../e2e/seeds';
 
@@ -18,9 +18,24 @@ afterAll(() => {
   fs.writeFileSync(out, `${lines.join('\n')}\n`);
 });
 
-async function measure(name: string, action: () => unknown) {
+/**
+ * The most renders an action may take (stage 6: the numbers after it, ≈ 10% over): more — something started redrawing
+ * what it didn't (a handler made anew each render, a memo lost). Lower them when the code gets lighter.
+ */
+const MAX = {
+  'Операции — прокрутка вниз и вверх': 300,
+  'Операции — вторая страница': 2600,
+  'Операции — выбор: зажать SPAR, тап WOLT': 2400,
+  'Статистика — вкладки «План» и «Траты»': 820,
+  'Бюджет месяца — ввод 3000 по цифре': 520,
+};
+
+async function measure(name: keyof typeof MAX, action: () => unknown) {
   const r = await countRenders(action);
   measured.push([name, r]);
+  // the components that rendered most, in the message: where to look
+  expect({ name, total: r.total, top: r.total > MAX[name] ? r.top(8) : [] }).toEqual({ name, total: r.total, top: [] });
+  expect(r.total).toBeLessThanOrEqual(MAX[name]);
   return r;
 }
 
@@ -76,6 +91,8 @@ test("the budget's sheet: typing 3000", async () => {
   await screen.findByLabelText('Добавить в план');
   await openBudget();
   const input = screen.getByPlaceholderText('0');
+  // its reads (the settings' %, the plan) done first: under a loaded machine they'd land while typing and count too
+  await act(() => new Promise((done) => setTimeout(done, 500)));
   const r = await measure('Бюджет месяца — ввод 3000 по цифре', async () => {
     for (const t of ['3', '30', '300', '3000']) await fireEvent.changeText(input, t);
     await screen.findByDisplayValue('3000');
