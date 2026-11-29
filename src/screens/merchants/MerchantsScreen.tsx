@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { useStableCallback } from '@/shared/lib/useStableCallback';
 import { CategoryPickerModal } from '@/entities/category';
 import { openMerchant } from '@/shared/navigation/navigation';
 import { FilterButton, OptionsSheet } from '@/features/operations-filters';
@@ -27,6 +28,19 @@ export default function MerchantsScreen() {
   const bulk = useMerchantBulk(list.merchants, categories);
   const { selectMode, selected } = bulk;
   const [catSheetOpen, setCatSheetOpen] = useState(false);
+  // the rows' handlers, the same every render (the rows are memoized)
+  const onPressRow = useStableCallback((id: string) => {
+    if (bulk.longPressed.current) {
+      bulk.longPressed.current = false;
+      return;
+    }
+    if (selectMode) bulk.toggle(id);
+    else openMerchant(id);
+  });
+  const onLongPressRow = useStableCallback((id: string) => bulk.start(id));
+  const onPressIn = useStableCallback(() => {
+    bulk.longPressed.current = false;
+  });
 
   return (
     <View style={styles.screen}>
@@ -84,18 +98,9 @@ export default function MerchantsScreen() {
             selecting={selectMode}
             selected={selected.includes(item.id)}
             // a long press starts selecting (with this one); while selecting a tap toggles, otherwise opens the card
-            onPress={() => {
-              if (bulk.longPressed.current) {
-                bulk.longPressed.current = false;
-                return;
-              }
-              if (selectMode) bulk.toggle(item.id);
-              else openMerchant(item.id);
-            }}
-            onLongPress={selectMode ? undefined : () => bulk.start(item.id)}
-            onPressIn={() => {
-              bulk.longPressed.current = false;
-            }}
+            onPress={onPressRow}
+            onLongPress={selectMode ? undefined : onLongPressRow}
+            onPressIn={onPressIn}
           />
         )}
         ListEmptyComponent={

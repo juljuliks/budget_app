@@ -12,19 +12,22 @@ type Props = {
   category: string | null;
   selecting: boolean;
   selected: boolean;
-  onPress: () => void;
-  onLongPress?: () => void;
+  /** the same functions every render (with the merchant's id): the rows are memoized */
+  onPress: (id: string) => void;
+  onLongPress?: (id: string) => void;
   onPressIn: () => void;
 };
 
 /** A merchant: its name, its purchases lately; a checkbox in front while selecting. */
-export default function MerchantRowView({ m, category, selecting, selected, onPress, onLongPress, onPressIn }: Props) {
+export default React.memo(MerchantRowView);
+
+function MerchantRowView({ m, category, selecting, selected, onPress, onLongPress, onPressIn }: Props) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
       style={styles.row}
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={() => onPress(m.id)}
+      onLongPress={onLongPress ? () => onLongPress(m.id) : undefined}
       onPressIn={onPressIn}
     >
       {selecting ? <Checkbox checked={selected} size={20} /> : null}

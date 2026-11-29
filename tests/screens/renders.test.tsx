@@ -3,7 +3,7 @@
 // docs/refactor/renders-before.txt (RENDERS_OUT=<file> writes them); after stage 6 — renders-after.txt, and MAX below.
 import fs from 'fs';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { countRenders, longPress, openApp, openBudget, Renders, screen, scrollTo, tap } from './app';
+import { countRenders, longPress, openApp, openBudget, openMenu, Renders, screen, scrollTo, tap } from './app';
 import { base, ops } from '../e2e/seeds';
 
 const measured: [string, Renders][] = [];
@@ -28,6 +28,7 @@ const MAX = {
   'Операции — выбор: зажать SPAR, тап WOLT': 2400,
   'Статистика — вкладки «План» и «Траты»': 820,
   'Бюджет месяца — ввод 3000 по цифре': 520,
+  'Мерчанты — выбор: зажать SPAR, тап ZARA': 380,
 };
 
 async function measure(name: keyof typeof MAX, action: () => unknown) {
@@ -98,4 +99,16 @@ test("the budget's sheet: typing 3000", async () => {
     await screen.findByDisplayValue('3000');
   });
   expect(r.total).toBeGreaterThan(0);
+});
+
+test('«Мерчанты»: selecting', async () => {
+  await openApp(ops);
+  await openMenu('Мерчанты');
+  await screen.findByText('SPAR');
+  await measure('Мерчанты — выбор: зажать SPAR, тап ZARA', async () => {
+    await longPress('SPAR');
+    await screen.findByText('Выбрано: 1');
+    await tap('ZARA');
+    await screen.findByText('Выбрано: 2');
+  });
 });
