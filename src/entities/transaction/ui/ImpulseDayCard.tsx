@@ -75,5 +75,5 @@ const styles = StyleSheet.create({
   merchant: { fontSize: font.input, color: colors.text },
   kind: { fontSize: font.meta, marginTop: space[2] },
   amount: { fontSize: font.input, color: colors.text, fontVariant: ['tabular-nums'] },
-  chevron: { fontSize: font.title, color: colors.faint },
+  chevron: { fontSize: font.title, color: colors.muted },
 });

@@ -78,7 +78,7 @@ export const styles = StyleSheet.create({
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
-  partForeign: { fontSize: font.meta, color: colors.faint, fontVariant: ['tabular-nums'] },
+  partForeign: { fontSize: font.meta, color: colors.muted, fontVariant: ['tabular-nums'] },
   // the legend's names laid out unseen: the widest sets the names' column
   measure: { position: 'absolute', opacity: 0, alignItems: 'flex-start' },
   // a share ("43%") or a word ("сэкономлено") right by the name
@@ -129,7 +129,7 @@ export const styles = StyleSheet.create({
   // another currency's amount before the one shown, as large, muted
   amountLine: { flexDirection: 'row', alignItems: 'baseline', gap: space[4] },
   // the amount in another currency ("(300 $)") before the screen's one: smaller and lighter, in every row of the plan
-  amountForeign: { fontSize: font.meta, color: colors.faint },
+  amountForeign: { fontSize: font.meta, color: colors.muted },
   amountEmpty: { color: colors.muted },
 });
 

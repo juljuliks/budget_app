@@ -34,6 +34,8 @@ export function AutoButton({
     <TouchableOpacity
       accessibilityRole="button"
       style={[styles.auto, selected && styles.autoSelected, style]}
+      // 38 high, 6 apart from the swatches: 44 without overlapping
+      hitSlop={3}
       onPress={onPress}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: !!selected }}

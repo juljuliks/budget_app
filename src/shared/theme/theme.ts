@@ -2,9 +2,9 @@ export const colors = {
   bg: '#FFFFFF',
   surface: '#F4F5F7',
   text: '#16181D',
-  muted: '#6B7280',
-  /** lighter than muted: a secondary amount next to the main one */
-  faint: '#9CA3AF',
+  muted: '#666E7A',
+  /** lighter than muted, not for text (under 4.5:1): a stem, a dot's outline, a donut's part outside the plan */
+  faint: '#878E9A',
   border: '#E5E7EB',
   accent: '#2563EB',
   /** a light ground of the accent: a chip chosen softly (the moods) */

@@ -40,5 +40,4 @@ export const styles = StyleSheet.create({
   barPicked: { borderWidth: 2, borderColor: colors.text },
   barLabel: { fontSize: font.micro, color: colors.muted, textAlign: 'center', marginTop: space[4] },
   barLabelNow: { color: colors.text, fontWeight: weight.semibold },
-  barLabelLater: { color: colors.faint },
 });

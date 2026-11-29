@@ -84,10 +84,10 @@ module.exports = tseslint.config(
       'app/max-hook-lines': ['error', { max: 100 }],
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
-      // accessibility (REFACTOR_PLAN.md C5): warnings until stage 7
+      // accessibility (REFACTOR_PLAN.md C5, stage 7; the sizes on screen — tests/screens/a11y.test.tsx)
       'app/touchable-role': 'error',
       'app/icon-touchable-label': 'error',
-      'app/icon-touchable-hit-slop': 'warn',
+      'app/icon-touchable-hit-slop': 'error',
     },
   },
   ...TYPE_CHECKED,

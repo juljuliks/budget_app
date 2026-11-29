@@ -40,7 +40,7 @@ export const markStyles = StyleSheet.create({
   countText: { fontSize: COUNT_GLYPH, lineHeight: 11, fontWeight: weight.bold, color: colors.bg },
   // «+N»: the payments left out of the icons
   more: { backgroundColor: colors.border },
-  moreText: { fontSize: font.caption, fontWeight: weight.semibold, color: colors.muted },
+  moreText: { fontSize: font.caption, fontWeight: weight.semibold, color: colors.textSecondary },
   // the mark tapped: outlined
   picked: { borderWidth: 1.5, borderColor: colors.accent },
   // its payments under the bar, instead of «Осталось …»; their state's word coloured

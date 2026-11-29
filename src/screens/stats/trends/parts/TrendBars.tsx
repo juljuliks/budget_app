@@ -50,10 +50,7 @@ export default function TrendBars({
                 ]}
               />
             </View>
-            <Text
-              style={[styles.barLabel, b.value === null && styles.barLabelLater, picked === i && styles.barLabelNow]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.barLabel, picked === i && styles.barLabelNow]} numberOfLines={1}>
               {b.label}
             </Text>
           </>

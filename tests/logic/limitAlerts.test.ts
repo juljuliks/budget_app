@@ -4,7 +4,9 @@ import { addManualTransaction } from '../../src/db/transactions';
 import { limitAlertFor, setLimitAlertsEnabled } from '../../src/notifications/limitAlerts';
 import { freshDb } from '../helpers';
 
-// loadNorms reads the current month from the clock: the operations are today
+// loadNorms reads the current month from the clock: the operations are today. Mid-month (on the last day the day's
+// limit is the whole month's plan and the month's alert comes first): Thursday 15 October 2026, noon, the time going.
+jest.useFakeTimers({ now: new Date(2026, 9, 15, 12), advanceTimers: true });
 const now = new Date();
 const ym = currentYm(now);
 const spend = (minor: number, categoryId = 1) =>

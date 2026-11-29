@@ -4,6 +4,9 @@ import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme/theme';
 import Button from './Button';
 
+/** the least area to press, pt */
+const MIN_PRESS = 44;
+
 type Props = {
   onPress: () => void;
   /** what it creates, for TalkBack ("Новая категория", "Свой цвет") */
@@ -25,6 +28,8 @@ export default function PlusButton({ onPress, accessibilityLabel, size = 38, dis
       style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }, disabled && styles.disabled, style]}
       onPress={onPress}
       disabled={disabled}
+      // a small one is pressed at 44 pt
+      hitSlop={Math.max(0, Math.ceil((MIN_PRESS - size) / 2))}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
