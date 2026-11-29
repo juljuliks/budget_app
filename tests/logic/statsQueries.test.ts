@@ -40,11 +40,22 @@ beforeEach(async () => {
 });
 afterEach(() => jest.useRealTimers());
 
+/** The other stats screens' budgets: the numbers at stage 6 (REFACTOR_PLAN.md), a little over. */
+// «План» was 63 with the 6 months' income read a month at a time (db/plans/income.ts)
+const BUDGET = { plan: 42, history: 12, trends: 10, report: 55 };
+// QUERIES_OUT=<file>: each test's count, to set these by
+const counted: Record<string, number> = {};
+afterAll(() => {
+  if (process.env.QUERIES_OUT) require('fs').writeFileSync(process.env.QUERIES_OUT, JSON.stringify(counted));
+});
+
 /** Queries `load` runs. */
 async function count(load: () => Promise<unknown>): Promise<number> {
   const before = queryCounter.count;
   await load();
-  return queryCounter.count - before;
+  const n = queryCounter.count - before;
+  counted[expect.getState().currentTestName ?? '?'] = n;
+  return n;
 }
 
 test('a day of stats against the plan: the norms, the day, the month outside the plan', async () => {
@@ -71,4 +82,38 @@ test("«Итоги года»: the year's spending read once, not a month at a t
   const n = await count(() => yearReport(2026, 'GEL', '2026-10'));
   // 22 for a month of plan and spending: the history, the year's spending, the plans, the impulses at once
   expect(n).toBeLessThanOrEqual(30);
+});
+
+test("«План»: the plan, its budget, the income and the month's spending", async () => {
+  const p = require('../../src/db/plans');
+  const n = await count(() =>
+    Promise.all([
+      p.listPlan('2026-10', 'GEL'),
+      p.getPlanBudget('2026-10'),
+      p.monthIncome('2026-10', 'GEL'),
+      p.planConverter('2026-10'),
+      p.monthStats(2026, 9, 'GEL'),
+      p.ensureMonthPlan('2026-10').then(() => p.planCurrency('2026-10')),
+      p.averageIncome('2026-10', 'GEL'),
+    ]),
+  );
+  expect(n).toBeLessThanOrEqual(BUDGET.plan);
+});
+
+test('«История по месяцам»: the months of the year at once', async () => {
+  const { planHistory } = require('../../src/db/plans');
+  const n = await count(() => planHistory('2026-10', 'GEL'));
+  expect(n).toBeLessThanOrEqual(BUDGET.history);
+});
+
+test('«Динамика трат»: the 7 months read once', async () => {
+  const { trendsData } = require('../../src/db/plans');
+  const n = await count(() => trendsData('GEL', 7));
+  expect(n).toBeLessThanOrEqual(BUDGET.trends);
+});
+
+test('«Отчёт за месяц»', async () => {
+  const { monthReport } = require('../../src/db/report');
+  const n = await count(() => monthReport('2026-10', 'GEL'));
+  expect(n).toBeLessThanOrEqual(BUDGET.report);
 });
