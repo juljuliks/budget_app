@@ -75,24 +75,54 @@ export function monthPace(stats: MonthStats, share: number, marks: PaymentMark[]
   return { marks: out, tick: expected === null ? null : Math.min(1, expected / plannedAll), expected };
 }
 
-/** A mark as drawn: one payment, or those too near — one with their count, the worst state; `members` — its payments. */
+/** the worse of two states: not paid, then ahead, then paid */
+const RANK: Record<MarkStatus, number> = { missed: 2, ahead: 1, paid: 0 };
+
+/** One icon of a mark: a category's payments in it (several — their count on it), their amounts summed, worst state. */
+export type MarkIcon = { key: string; emoji: string; count: number; minor: number; status: MarkStatus };
+
+/**
+ * A mark's icons: its payments by category (a category's several — one icon with their count and their sum), the
+ * largest sums first, at most `max`; `rest` — how many payments the icons left out ("+N").
+ */
+export function markIcons(members: BarMark[], max: number): { icons: MarkIcon[]; rest: number } {
+  const by = new Map<number, MarkIcon>();
+  for (const m of members) {
+    const i = by.get(m.category_id);
+    if (!i) by.set(m.category_id, { key: m.key, emoji: m.emoji, count: 1, minor: m.minor, status: m.status });
+    else {
+      i.count += 1;
+      i.minor += m.minor;
+      if (RANK[m.status] > RANK[i.status]) i.status = m.status;
+    }
+  }
+  const all = [...by.values()].sort((a, b) => b.minor - a.minor);
+  return { icons: all.slice(0, max), rest: all.slice(max).reduce((n, i) => n + i.count, 0) };
+}
+
+/** The month's bar in this many parts (≈ 3 days each): the payments of a part are one mark in its middle. */
+const SEGMENTS = 10;
+
+/** A mark as drawn: a part's payments (`members`, their count), in the part's middle, the worst state. */
 export type ShownMark = BarMark & { count: number; members: BarMark[] };
 
 /**
- * Marks nearer than `gap` (0…1) to the one before: one, with their count and the worst state (not paid, then ahead).
- * Drawn overlapping, each next icon `step` (0…1) further: the next mark is measured from the last icon of the group
- * (`step` 0 — from its last payment's place: a group doesn't reach further than its payments).
+ * The payments by part of the month (SEGMENTS, by their day): a part with any — one mark in its middle, its payments
+ * in it, the worst state (not paid, then ahead). The key is the part's: a tapped mark stays picked as the data changes.
  */
-export function clusterMarks(marks: BarMark[], gap: number, step = 0): ShownMark[] {
-  const rank: Record<MarkStatus, number> = { missed: 2, ahead: 1, paid: 0 };
-  const out: ShownMark[] = [];
+export function segmentMarks(marks: BarMark[], segments = SEGMENTS): ShownMark[] {
+  const parts = new Map<number, ShownMark>();
   for (const m of [...marks].sort((a, b) => a.at - b.at)) {
-    const last = out[out.length - 1];
-    if (last && m.at - Math.max(last.at + (last.count - 1) * step, last.members[last.members.length - 1].at) < gap) {
-      last.count += 1;
-      last.members.push(m);
-      if (rank[m.status] > rank[last.status]) last.status = m.status;
-    } else out.push({ ...m, count: 1, members: [m] });
+    const dim = daysInMonth(m.day.slice(0, 7));
+    const i = Math.min(segments - 1, Math.floor(((dayOf(m.day) - 1) * segments) / dim));
+    const part = parts.get(i);
+    if (!part) {
+      parts.set(i, { ...m, key: `part-${i}`, at: (i + 0.5) / segments, count: 1, members: [m] });
+      continue;
+    }
+    part.count += 1;
+    part.members.push(m);
+    if (RANK[m.status] > RANK[part.status]) part.status = m.status;
   }
-  return out;
+  return [...parts.entries()].sort((a, b) => a[0] - b[0]).map(([, p]) => p);
 }

@@ -73,7 +73,7 @@ export default function PinScreen({ visible, ...p }: PinScreenProps & { visible:
             ))}
           </View>
           <Text style={styles.error}>{p.error ?? ''}</Text>
-          {p.link ? <Button variant="text" title={p.link.title} onPress={p.link.onPress} /> : null}
+          {p.link ? <Button variant="text" title={p.link.title} onPress={p.link.onPress} style={styles.link} /> : null}
         </View>
         <Keypad
           onDigit={type}
@@ -119,5 +119,7 @@ const styles = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: radius.pill, borderWidth: 2, borderColor: colors.faint },
   dotOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   error: { fontSize: font.secondary, color: colors.danger, textAlign: 'center', minHeight: 20 },
+  // «Забыли PIN-код?», «Придумать заново»: under the error, in the middle (a text button lines up left otherwise)
+  link: { alignSelf: 'center' },
   footer: { paddingHorizontal: space[16], paddingTop: space[12], paddingBottom: space[32], minHeight: 76 },
 });

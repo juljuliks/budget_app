@@ -8,10 +8,11 @@ import { capitalize } from '../../period/model/periodText';
 import { hiddenLeft } from '../../model/hiddenText';
 import Meter from '@/shared/ui/Meter';
 import { chart } from '@/shared/theme/theme';
-import { monthPace, ShownMark } from '../model/monthPace';
+import { monthPace, segmentMarks, ShownMark } from '../model/monthPace';
+import type { TapOutside } from '../../model/useTapOutside';
 import BarMarks from './BarMarks';
 import MarkInfo from './MarkInfo';
-import { markStyles } from './markStyles';
+
 import { styles } from './styles';
 
 type Props = {
@@ -21,16 +22,18 @@ type Props = {
   evenPace?: number;
   /** the month's payments with a day: their marks over the bar, today's tick counting them */
   marks?: PaymentMark[];
+  /** a tap elsewhere on the screen: the mark picked let go */
+  tapOutside?: TapOutside;
 };
 
 /**
  * The month against its whole plan (the categories' plan and the share outside it) as one bar, like a section's (how
  * much of it — in the donut's hole):
  * the current month with a tick where the plan expects the spending today (evenly, the payments with a day — whole on
- * their day). Over it the payments with a day (BarMarks); one past its day and not paid — named under it. A tap on a
+ * their day). Over it the payments with a day actually paid (BarMarks). A tap on a
  * mark names its payments instead of "Осталось" (MarkInfo).
  */
-export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = [] }: Props) {
+export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = [], tapOutside }: Props) {
   const left = Math.round(plannedAll) - stats.spent_minor;
   const hidden = useHideAmounts();
   const lastDay = `${ym}-${String(daysInMonth(ym)).padStart(2, '0')}`;
@@ -41,13 +44,17 @@ export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = []
   useEffect(() => {
     setPicked(null);
   }, [ym]);
+  useEffect(() => {
+    tapOutside?.set(() => setPicked(null));
+    return () => tapOutside?.set(null);
+  }, [tapOutside]);
   const until = shortRange({ from: lastDay, to: lastDay });
   // the days left, today too; in whole units of the currency
   const perDay = current && left > 0 ? Math.round(left / (daysInMonth(ym) - new Date().getDate() + 1) / 100) * 100 : 0;
   const pace = monthPace(stats, plannedAll - stats.planned_minor, marks, dayKeyOf(new Date()));
   // past the plan the bar is the spending: the marks scaled to it
   const scale = left < 0 ? plannedAll / stats.spent_minor : 1;
-  const missed = pace.marks.filter((m) => m.status === 'missed');
+  const paid = pace.marks.filter((m) => m.status === 'paid');
   const status = (
     <Text style={styles.rowStatus}>
       {/* "Скрыть суммы": the overspend just named, what's left as a share of the plan */}
@@ -70,8 +77,14 @@ export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = []
   );
   return (
     <View style={styles.monthBox}>
-      {pace.marks.length ? (
-        <BarMarks marks={pace.marks.map((m) => ({ ...m, at: m.at * scale }))} picked={picked?.key} onPick={setPicked} />
+      {paid.length ? (
+        <BarMarks
+          // what was actually spent only: nothing not paid or still ahead
+          marks={segmentMarks(paid).map((m) => ({ ...m, at: m.at * scale }))}
+          picked={picked?.key}
+          onPick={setPicked}
+          onTouchInside={tapOutside?.onTouchInside}
+        />
       ) : null}
       {left < 0 ? (
         <Meter
@@ -79,7 +92,7 @@ export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = []
           over={plannedAll / stats.spent_minor}
           height={8}
           color={chart.meterFill}
-          marginTop={pace.marks.length ? 0 : 8}
+          marginTop={paid.length ? 0 : 8}
         />
       ) : (
         <Meter
@@ -87,7 +100,7 @@ export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = []
           height={8}
           color={chart.meterFill}
           marker={pace.tick ?? evenPace}
-          marginTop={pace.marks.length ? 0 : 8}
+          marginTop={paid.length ? 0 : 8}
         />
       )}
       {/* a mark tapped: its payments instead of the status */}
@@ -100,11 +113,6 @@ export default function MonthTotal({ stats, ym, plannedAll, evenPace, marks = []
       ) : (
         status
       )}
-      {missed.map((m) => (
-        <Text key={m.key} style={markStyles.missedLine}>
-          {`${m.emoji} ${m.name}${hidden ? '' : ` ${money(Math.round(m.minor))}`} — ${shortRange({ from: m.day, to: m.day })}, не оплачен`}
-        </Text>
-      ))}
     </View>
   );
 }

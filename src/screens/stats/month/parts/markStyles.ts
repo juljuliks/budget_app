@@ -3,14 +3,12 @@ import { StyleSheet } from 'react-native';
 import { colors } from '@/shared/theme/theme';
 import { font, radius, space, weight } from '@/shared/theme/tokens';
 
-/** the glyphs inside a 13 pt mark (✓ ✕, a count): the mark's geometry, smaller than any text role */
-const STATUS_GLYPH = 8;
+/** a count inside a 13 pt badge: the mark's geometry, smaller than any text role */
 const COUNT_GLYPH = 9;
 export const markStyles = StyleSheet.create({
-  row: { height: 36, marginTop: space[8] },
+  // its height: the tallest column of icons (BarMarks)
+  row: { marginTop: space[8] },
   mark: { position: 'absolute', bottom: 0, width: 30, alignItems: 'center' },
-  // still ahead: faded
-  ahead: { opacity: 0.55 },
   badge: {
     width: 28,
     height: 28,
@@ -22,29 +20,15 @@ export const markStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   icon: { fontSize: font.body },
-  // payments drawn as one: their icons side by side, each over the one before, a ring of the page between them
-  stack: { height: 28 },
-  stacked: { position: 'absolute', top: 0, borderWidth: 1.5, borderColor: colors.bg },
+  // a part's icons in a column up from its stem, each over the one below, a ring of the page between them
+  stack: { width: 30, alignItems: 'center' },
+  stacked: { position: 'absolute', left: 1, borderWidth: 1.5, borderColor: colors.bg },
   // its stem down to the bar
   stem: { width: 1, height: 6, backgroundColor: colors.faint },
-  status: {
-    position: 'absolute',
-    right: -4,
-    bottom: -3,
-    width: 13,
-    height: 13,
-    borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  missed: { backgroundColor: colors.warn },
-  statusText: { fontSize: STATUS_GLYPH, lineHeight: 10, fontWeight: weight.bold, color: colors.bg },
+  // a category's payments in one icon: their number at its corner
   count: {
     position: 'absolute',
     right: -5,
-    top: -4,
     minWidth: 13,
     height: 13,
     borderRadius: radius.sm,
@@ -54,6 +38,9 @@ export const markStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   countText: { fontSize: COUNT_GLYPH, lineHeight: 11, fontWeight: weight.bold, color: colors.bg },
+  // «+N»: the payments left out of the icons
+  more: { backgroundColor: colors.border },
+  moreText: { fontSize: font.caption, fontWeight: weight.semibold, color: colors.muted },
   // the mark tapped: outlined
   picked: { borderWidth: 1.5, borderColor: colors.accent },
   // its payments under the bar, instead of «Осталось …»; their state's word coloured
@@ -61,6 +48,4 @@ export const markStyles = StyleSheet.create({
   infoPaid: { color: colors.income, fontWeight: weight.semibold },
   infoMissed: { color: colors.warn, fontWeight: weight.semibold },
   infoAhead: { color: colors.muted },
-  // a payment whose day is past and not paid, under the bar
-  missedLine: { fontSize: font.meta, fontWeight: weight.semibold, color: colors.warn, marginTop: space[2] },
 });

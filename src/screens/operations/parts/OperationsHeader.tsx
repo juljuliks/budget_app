@@ -58,7 +58,7 @@ export default function OperationsHeader({ s, active, empty }: Props) {
 }
 
 const styles = StyleSheet.create({
-  // close under the header title
-  header: { paddingHorizontal: space[16], paddingTop: space[2], paddingBottom: space[4], backgroundColor: colors.bg },
+  // the banners and the card's balance: room under the header
+  header: { paddingHorizontal: space[16], paddingTop: space[12], paddingBottom: space[4], backgroundColor: colors.bg },
   selectHint: { fontSize: font.meta, color: colors.muted, paddingBottom: space[6] },
 });

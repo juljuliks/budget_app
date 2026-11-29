@@ -12,6 +12,7 @@ import { ReportBanner } from '@/features/month-report';
 import { monthTitle } from '@/shared/lib/dates';
 import PeriodNav from './parts/PeriodNav';
 import { useStatsPeriod } from './model/useStatsPeriod';
+import { useTapOutside } from './model/useTapOutside';
 import CloseBanner from './parts/CloseBanner';
 import PlanAlert from './parts/PlanAlert';
 import RangeSheet from './parts/RangeSheet';
@@ -40,6 +41,8 @@ export default function StatsHome() {
   const currency = useDisplayCurrency();
 
   const [tab, setTab] = useState<Tab>('spending');
+  // a mark of the month's bar picked: let go by a tap anywhere else on the screen
+  const tapOutside = useTapOutside();
   const { kind, range, custom, step, pick: pickKind, pickRange } = useStatsPeriod(setTab);
   const [menuOpen, setMenuOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -78,7 +81,7 @@ export default function StatsHome() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onTouchStart={tapOutside.onTouchStart} onTouchEnd={tapOutside.onTouchEnd}>
       {/* the 1st to the 3rd: a month over to close */}
       <CloseBanner />
       {/* the overspend's alert: the current month's stats only (not a past month, a year or a period) */}
@@ -120,7 +123,13 @@ export default function StatsHome() {
           />
         ) : null}
         {!byPeriod ? (
-          <StatsView year={shown.year} month={shown.month} currency={currency} view={planTab ? 'plan' : 'spent'} />
+          <StatsView
+            year={shown.year}
+            month={shown.month}
+            currency={currency}
+            view={planTab ? 'plan' : 'spent'}
+            tapOutside={tapOutside}
+          />
         ) : null}
       </View>
 
@@ -140,7 +149,8 @@ export default function StatsHome() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  // the banners (or the tabs): room under the header
+  screen: { flex: 1, backgroundColor: colors.bg, paddingTop: space[12] },
   body: { flex: 1 },
-  segmented: { marginHorizontal: space[16], marginTop: space[4], marginBottom: space[8] },
+  segmented: { marginHorizontal: space[16], marginBottom: space[8] },
 });

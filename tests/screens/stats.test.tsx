@@ -69,29 +69,20 @@ describe('5.1 a month', () => {
   });
 
   test("5.1.3d a tap on a payment's mark: its category, amount, day and state instead of «Осталось»; a tap on it — back", async () => {
-    const db = await getDb();
-    const subs = (await db.get<{ id: number }>('SELECT id FROM categories WHERE name = ?', ['Подписки']))!.id;
-    await setItemDue('2026-10', subs, '2026-10-20');
-    await act(async () => {
-      emitTransactionsChanged();
-    });
-    await tap(await screen.findByLabelText('Дом и коммуналка, 3 окт, оплачен'));
+    const mark = await screen.findByLabelText('Дом и коммуналка, 3 окт, оплачен');
+    await tap(mark);
     expect(screen.getByText('🏠 Дом и коммуналка · 800 ₾ · 3 окт · оплачен')).toBeTruthy();
     expect(screen.queryByText('Осталось 450 ₾ · ≈ 26 ₾ в день до 31 окт')).toBeNull();
-    // another mark: its payment instead
-    await tap(screen.getByLabelText('Подписки, 20 окт, впереди'));
-    expect(screen.getByText('📺 Подписки · 30 ₾ · 20 окт · впереди')).toBeTruthy();
-    expect(screen.queryByText(/Дом и коммуналка · 800/)).toBeNull();
     // a tap on the line: «Осталось …» back
     await tap('#mark-info');
     expect(screen.getByText('Осталось 450 ₾ · ≈ 26 ₾ в день до 31 окт')).toBeTruthy();
     // the same mark twice: back too
-    await tap(screen.getByLabelText('Подписки, 20 окт, впереди'));
-    await tap(screen.getByLabelText('Подписки, 20 окт, впереди'));
+    await tap(screen.getByLabelText('Дом и коммуналка, 3 окт, оплачен'));
+    await tap(screen.getByLabelText('Дом и коммуналка, 3 окт, оплачен'));
     expect(screen.getByText('Осталось 450 ₾ · ≈ 26 ₾ в день до 31 окт')).toBeTruthy();
   });
 
-  test("5.1.3b payments with a day over the bar: ✓ paid, ✕ past and not paid, faded ahead; today's tick counts them", async () => {
+  test("5.1.3b over the bar only what was paid: not paid and ahead — neither on it nor under it; today's tick counts them", async () => {
     // no payment has a day: a paid one on its day of paying (the rent of the 3rd), the unpaid one — none
     expect(await screen.findByLabelText('Дом и коммуналка, 3 окт, оплачен')).toBeTruthy();
     expect(screen.queryByLabelText(/^Подписки, /)).toBeNull();
@@ -104,18 +95,19 @@ describe('5.1 a month', () => {
       emitTransactionsChanged();
     });
     expect(await screen.findByLabelText('Дом и коммуналка, 1 окт, оплачен')).toBeTruthy();
-    expect(screen.getByLabelText('Подписки, 10 окт, не оплачен')).toBeTruthy();
-    expect(screen.getByText('📺 Подписки 30 ₾ — 10 окт, не оплачен')).toBeTruthy();
+    // the subscriptions' day past, not paid: not on the bar, not named under it
+    expect(screen.queryByLabelText(/^Подписки, /)).toBeNull();
+    expect(screen.queryByText(/не оплачен/)).toBeNull();
     // the rest of the plan (2 460 − 830) evenly: by the end of the 15th 15/31 of it, and both payments whole
     const tick = Math.round((((1630 * 15) / 31 + 830) / 2460) * 100);
     expect(screen.getByLabelText(`Отметка ровного темпа: ${tick}%`)).toBeTruthy();
-    // a day ahead: faded, no mark of its own
+    // a day ahead: not on the bar either
     await setItemDue('2026-10', await id('Подписки'), '2026-10-20');
     await act(async () => {
       emitTransactionsChanged();
     });
-    expect(await screen.findByLabelText('Подписки, 20 окт, впереди')).toBeTruthy();
-    expect(screen.queryByText(/не оплачен$/)).toBeNull();
+    await screen.findByLabelText('Дом и коммуналка, 1 окт, оплачен');
+    expect(screen.queryByLabelText(/^Подписки, /)).toBeNull();
   });
 
   test('5.1.3b a payment without a day (a tutor every week): a mark on each day it was spent on', async () => {
@@ -132,7 +124,17 @@ describe('5.1 a month', () => {
     expect(screen.getByLabelText('Дом и коммуналка, 3 окт, оплачен')).toBeTruthy();
     await tap(screen.getByLabelText('Дом и коммуналка, 10 окт, оплачен'));
     expect(await screen.findByText(/🏠 Дом и коммуналка · 100 ₾ · 10 окт · /)).toBeTruthy();
-    // near ones as one: by the bar's width (logic/monthPace.test.ts)
+    // a scroll keeps it; a tap anywhere else lets it go
+    const touch = async (y0: number, y1: number) => {
+      const at = screen.getByText(/^Сбережения · /);
+      await fireEvent(at, 'touchStart', { nativeEvent: { pageX: 10, pageY: y0 } });
+      await fireEvent(at, 'touchEnd', { nativeEvent: { pageX: 10, pageY: y1 } });
+    };
+    await touch(400, 200);
+    expect(screen.getByText(/🏠 Дом и коммуналка · 100 ₾ · 10 окт · /)).toBeTruthy();
+    await touch(400, 402);
+    expect(screen.queryByText(/🏠 Дом и коммуналка · 100 ₾ · 10 окт · /)).toBeNull();
+    // a part of the month (≈ 3 days) as one mark: logic/monthPace.test.ts
   });
 
   test("a section's header: fact / plan · %", async () => {

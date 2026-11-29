@@ -9,13 +9,13 @@ import { splitUnplanned } from '@/entities/plan';
 import { MonthReportRow } from '@/features/month-report';
 import { daysInMonth } from '@/shared/lib/dateRange';
 
-import { openCategory, useOpenCategoryTransactions } from '@/shared/navigation/navigation';
-import { openMonthClose } from '@/shared/navigation/sheets';
+import { useOpenCategoryTransactions } from '@/shared/navigation/navigation';
 import { useFabOnScroll } from '@/shared/lib/useFabOnScroll';
 import Fab from '@/shared/ui/Fab';
 import StickyScrollView from '@/shared/ui/StickyScrollView';
 import { useMonthData } from './model/useMonthData';
 import { useMonthUsual } from './model/useMonthUsual';
+import type { TapOutside } from '../model/useTapOutside';
 import { useMonthSavings } from './model/useMonthSavings';
 import { categoryRowOf } from './parts/categoryRowOf';
 import MonthSheets, { FundOpen, SubsOpen } from './parts/MonthSheets';
@@ -27,21 +27,20 @@ import { donutInput } from './parts/donutInput';
 import { usePlanSheets } from './parts/usePlanSheets';
 import { planList } from './parts/planList';
 import type { DonutView } from './model/donutSlices';
-import { fundSpentOf } from './parts/FundStatRow';
-import { monthTail } from './parts/monthTail';
-import { savingsSection } from './parts/savingsSection';
-import { fundActions, ROW_MENU_HINT } from './parts/rowActions';
+import { monthSavings, monthTail } from './parts/monthTail';
+import { ROW_MENU_HINT } from './parts/rowActions';
 import { spentFunds, typeSections, unplannedSection } from './parts/sections';
 import { styles } from './parts/styles';
 import { usePerfMark } from '@/shared/lib/usePerfMark';
 
-type Props = { year: number; month: number; currency: Currency; view: DonutView };
+/** `tapOutside`: the screen's (StatsHome) — a tap anywhere but on the bar's marks lets the picked one go */
+type Props = { year: number; month: number; currency: Currency; view: DonutView; tapOutside?: TapOutside };
 
 /**
  * A month: «Траты» — the spending's ring, the month against its plan, the categories by section, "Вне плана",
  * «Сбережения»; «План» — the plan's ring and the categories' plans by section, no spending.
  */
-export default function StatsView({ year, month, currency, view }: Props) {
+export default function StatsView({ year, month, currency, view, tapOutside }: Props) {
   const hidden = useHideAmounts();
   const { stats, share, today, marks, load, failed } = useMonthData(year, month, currency);
   usePerfMark('stats', !!stats);
@@ -122,7 +121,7 @@ export default function StatsView({ year, month, currency, view }: Props) {
         ) : (
           <>
             {plannedAll > 0 ? (
-              <MonthTotal stats={stats} ym={ym} plannedAll={plannedAll} evenPace={evenPace} marks={marks} />
+              <MonthTotal {...{ stats, ym, plannedAll, evenPace, marks, tapOutside }} />
             ) : (
               <NoPlan onBudget={plan.openBudget} />
             )}
@@ -139,18 +138,16 @@ export default function StatsView({ year, month, currency, view }: Props) {
             {unplannedSection(stats, split, share, rowOf, hidden, plan.shareBase(plannedAll))}
 
             {/* savings after the spending: during the month what is spent is what is looked at */}
-            {savingsSection(savings.section, savings.currency, {
-              less: () => setLessOpen(true),
-              close: openMonthClose,
-              longPressCategory: (id) => {
-                const c = stats.categories.find((x) => x.category_id === id);
-                setSubsOpen({ id, name: c?.name ?? '', emoji: c?.emoji ?? null, view: 'upcoming' });
-              },
-              fundActions: (id, name) => fundActions(id, ym, openTransactions, () => setFundSheet({ id, label: name })),
-              onLongPressLocked: plan.openBudget,
-              // a fund spent from: said under its part; without one there — in "Копилки"
-              fundSpent: fundSpentOf(stats, ym, hidden),
-              openCategory,
+            {monthSavings({
+              stats,
+              ym,
+              hidden,
+              savings,
+              openTransactions,
+              openLess: () => setLessOpen(true),
+              openSubs: setSubsOpen,
+              openFund: setFundSheet,
+              openBudget: plan.openBudget,
             })}
             {monthTail({ stats, ym, hidden, savings: savings.section, openTransactions, openFund: setFundSheet })}
           </>

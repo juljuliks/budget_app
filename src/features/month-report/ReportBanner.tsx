@@ -49,4 +49,4 @@ export default function ReportBanner() {
   );
 }
 
-const styles = StyleSheet.create({ card: { marginHorizontal: space[16], marginTop: space[10] } });
+const styles = StyleSheet.create({ card: { marginHorizontal: space[16], marginBottom: space[8] } });
