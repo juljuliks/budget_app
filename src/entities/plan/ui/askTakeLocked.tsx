@@ -11,7 +11,7 @@ import { font, radius, space, weight } from '@/shared/theme/tokens';
 export type Took = { locked: number; funds: number; over: number };
 
 /** The funds' cuts for `need`, the farthest first (as `funds` come): each one's contribution before and after. */
-export function cutFunds(funds: FundToCut[], need: number): Array<FundToCut & { after: number }> {
+function cutFunds(funds: FundToCut[], need: number): Array<FundToCut & { after: number }> {
   let left = need;
   const out: Array<FundToCut & { after: number }> = [];
   for (const f of funds) {
