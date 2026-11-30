@@ -1,7 +1,8 @@
 // The spending outside the plan past its share, covered by a cut of the plan ("Покрыть перерасход"): what is added to
 // the share this month only (it doesn't carry over to the next one), in the budget's currency.
 import { getDb } from '../index';
-import { getPlanBudget, ownMonth, planConverter, unplannedOf } from './budget';
+import { ownMonth, planConverter, unplannedOf } from './budget';
+import { getPlanBudget } from './monthBudget';
 import { setPlanAmount } from './items';
 import { asCurrency, parseYm } from './months';
 import { monthStats, unplannedSpent } from './stats';

@@ -157,12 +157,6 @@ function plannableOf(amount: number, pct: number): number {
   return Math.round((amount * (100 - pct)) / 100);
 }
 
-/** The month's amount to distribute; null = not set (no cap, no percentages). */
-export async function getPlanBudget(ym: string): Promise<PlanBudget | null> {
-  await ensureMonthPlan(ym);
-  return storedBudget(ym);
-}
-
 /** The currency plan totals of the month are in: the amount to distribute's, else the default. */
 export async function planCurrency(ym: string): Promise<Currency> {
   const db = await getDb();

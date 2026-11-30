@@ -257,6 +257,12 @@ describe('6.2 locked for savings, the share outside the plan, the leftover', () 
     await (
       await getDb()
     ).run("UPDATE plan_months SET locked_minor = 25000, locked_taken_minor = 5000 WHERE ym = '2026-10'");
+    // the plan needs it: Одежда 400 → 690 fills the 2 450 ₾ left to plan (what it doesn't need comes back)
+    await (
+      await getDb()
+    ).run(
+      "UPDATE plan_items SET limit_minor = 69000 WHERE ym = '2026-10' AND category_id = (SELECT id FROM categories WHERE name = 'Одежда')",
+    );
     await act(() => emitTransactionsChanged());
     await openBudget();
     expect(await screen.findByText('250 ₾')).toBeTruthy();
@@ -523,6 +529,16 @@ describe('6.3 the categories in the plan', () => {
         "SELECT p.limit_minor AS a FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = '2026-10' AND c.name = 'Одежда'",
       ),
     ).toEqual({ a: 108000 });
+    // removed — its payment off: what it took from 🔒 is back, ✏️ «Отложить сразу» — the month's % whole
+    await openPlanOf('👕 Одежда');
+    await tap('Удалить из плана');
+    await tap('Убрать из плана');
+    expect(await screen.findByText('«👕 Одежда» убрана из плана, регулярный платёж выключен')).toBeTruthy();
+    await openBudget();
+    expect(await screen.findByText('10% · 300 ₾')).toBeTruthy();
+    expect(
+      await db.get("SELECT locked_minor AS l, locked_taken_minor AS t FROM plan_months WHERE ym = '2026-10'"),
+    ).toEqual({ l: 30000, t: 0 });
   });
 
   test('removing one not repeated: at once; "Отменить" brings it back as it was', async () => {

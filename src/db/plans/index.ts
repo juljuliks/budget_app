@@ -3,6 +3,7 @@
 export * from './months';
 export * from './types';
 export * from './budget';
+export * from './monthBudget';
 export * from './income';
 export { lockedPctSetting, lockedSetting, type LockedSetting } from './locked';
 export { setLockedAmount, setLockedPct } from './lockedPct';

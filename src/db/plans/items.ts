@@ -11,6 +11,7 @@ import { NormPeriod, PlanKind, asNorm } from './types';
 import type { Every } from './regularTimes';
 import type {} from '../recurring/reads';
 import { OverBudgetError, ensureMonthPlan, ownMonth, planConverter, plannedTotal, storedBudget } from './budget';
+import { giveBackLocked } from './monthBudget';
 
 /** The category's amount, currency and kind in the latest earlier month that planned it with an amount. */
 export async function lastPlanItem(
@@ -168,23 +169,6 @@ export async function setPlanAmount(
   });
   // an amount lowered: what it had taken from 🔒 back there
   if (short === 0) await giveBackLocked(ym);
-}
-
-/**
- * What the plan took from «🔒 Отложить сразу» this month comes back as far as the plan no longer needs it (an amount
- * lowered, an item out of the plan — e.g. a large operation deleted, and its category's plan put back).
- */
-async function giveBackLocked(ym: string): Promise<void> {
-  const db = await getDb();
-  const m = await db.get<{ t: number }>('SELECT locked_taken_minor AS t FROM plan_months WHERE ym = ?', [ym]);
-  const budget = m && m.t > 0 ? await storedBudget(ym) : null;
-  if (!m || !budget) return;
-  const back = Math.min(m.t, budget.plannable_minor - (await plannedTotal(ym, undefined, budget.currency)));
-  if (back <= 0) return;
-  await db.run(
-    'UPDATE plan_months SET locked_minor = locked_minor + ?, locked_taken_minor = locked_taken_minor - ? WHERE ym = ?',
-    [back, back, ym],
-  );
 }
 
 /** Pinned items move to the next month together with their amount, till `until` ("Дата окончания"; null — always). */
