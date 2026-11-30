@@ -148,14 +148,14 @@ export async function refreshRecurringItem(ym: string, nowYm = currentYm()): Pro
   // one look for every such category: its item, has it payments, has one a day
   const cats = await db.all<{ id: number; kind: string | null; any: number; dated: number }>(
     `SELECT c.id, (SELECT p.kind FROM plan_items p WHERE p.ym = ? AND p.category_id = c.id) AS kind,
-        EXISTS (SELECT 1 FROM recurring_payments s WHERE s.category_id = c.id AND s.deleted_at IS NULL) AS any,
+        EXISTS (SELECT 1 FROM recurring_payments s WHERE s.category_id = c.id AND s.deleted_at IS NULL AND s.since_ym <= ?) AS any,
         EXISTS (SELECT 1 FROM recurring_payments s WHERE s.category_id = c.id AND s.deleted_at IS NULL AND s.due IS NOT NULL) AS dated
       FROM categories c WHERE c.recurring = 1 AND c.deleted_at IS NULL`,
-    [ym],
+    [ym, ym],
   );
   for (const r of cats) {
     // an amount by hand stays until a payment has a day (once counted, it's counted on — 0 with none left); no item and
-    // no payments — none made
+    // no payments from this month on (one made from a coming month's plan starts there) — none made
     if (r.kind === null ? !r.any : r.kind !== 'subs' && !r.dated) continue;
     // in its payments' currency when they share one (750 ₾ stays 750 ₾, not 288.61 $ shown as 749.99 ₾); else the app's
     const own = [...new Set((await listPayments(db, r.id)).map((p) => p.currency))];

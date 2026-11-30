@@ -23,6 +23,8 @@ export type PaymentInput = {
   due: string | null;
   /** "Дата окончания": no charges after it */
   until?: string | null;
+  /** a new one: the first month it is in the plan of (made from that month's plan); none — the current one */
+  since_ym?: string;
 };
 
 /**
@@ -75,7 +77,7 @@ export async function savePayment(input: PaymentInput, id?: number): Promise<num
   } else {
     const r = await db.run(
       'INSERT INTO recurring_payments (category_id, merchant_key, name, amount_minor, currency, period_months, period_unit, due, until, since_ym, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [...values, currentYm(), Math.floor(Date.now() / 1000)],
+      [...values, input.since_ym ?? currentYm(), Math.floor(Date.now() / 1000)],
     );
     out = r.lastInsertRowid;
   }

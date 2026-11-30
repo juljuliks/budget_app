@@ -674,6 +674,23 @@ describe('6.3.2 adding to the plan, step by step', () => {
   });
 });
 
+test("6.3.2 added in the next month's plan: there only, a regular payment too (it starts in that month)", async () => {
+  await openApp(async () => {
+    await planned();
+    await (await getDb()).run("UPDATE categories SET plan_kind = 'regular' WHERE name = 'Такси'");
+  });
+  await tap('Статистика');
+  await openNextMonth();
+  await tap('Добавить в план');
+  await tap('Добавить в план: 🚕 Такси');
+  expect(await screen.findByText('Регулярный платёж')).toBeTruthy();
+  await fireEvent.changeText(await screen.findByPlaceholderText('0'), '100');
+  await tap('Добавить в план');
+  expect(await screen.findByText('«🚕 Такси» добавлена в план')).toBeTruthy();
+  expect(await item('Такси', '2026-11')).toMatchObject({ a: 10000 });
+  expect(await item('Такси', '2026-10')).toBeUndefined();
+});
+
 describe('6.3.2a search in «Добавить в план»', () => {
   beforeEach(async () => {
     await openPlan();

@@ -91,7 +91,8 @@ export async function saveCategoryPayment(
   const own = await categoryPayment(categoryId);
   const { saving, ...payment } = p;
   const id = await savePayment(
-    { category_id: categoryId, merchant_key: null, name: c?.name ?? '', ...payment },
+    // a new one — from this plan's month on: not in the months before it
+    { category_id: categoryId, merchant_key: null, name: c?.name ?? '', ...payment, since_ym: ym },
     own?.id,
   );
   const on = !!saving?.on && !!p.due;

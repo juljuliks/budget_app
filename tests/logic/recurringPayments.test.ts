@@ -309,3 +309,41 @@ test('a budget in dollars: the item of payments in lari is in lari — 750 ₾ s
     await db.get("SELECT limit_minor, currency FROM plan_items WHERE ym = '2026-10' AND category_id = ?", [sport]),
   ).toEqual({ limit_minor: 75000, currency: 'GEL' });
 });
+
+test("a category's payment made from a coming month's plan starts there: none in the months before it", async () => {
+  const { createCategory } = require('../../src/db/categories');
+  const { turnRecurring } = require('../../src/db/recurring');
+  await setPlanBudget('2026-11', 500000, 'GEL');
+  const item = async (categoryId: number, ym: string) =>
+    (await getDb()).get<{ a: number; kind: string }>(
+      'SELECT limit_minor AS a, kind FROM plan_items WHERE ym = ? AND category_id = ?',
+      [ym, categoryId],
+    );
+  // the 20th of each month (the sheet sends this month's day for a monthly one picked in a coming month)
+  const gym = await createCategory('Спортзал', '🏋️');
+  await turnRecurring(gym, true);
+  await savePayment({
+    ...NETFLIX,
+    merchant_key: null,
+    category_id: gym,
+    name: 'Спортзал',
+    due: '2026-10-20',
+    since_ym: '2026-11',
+  });
+  expect(await item(gym, '2026-10')).toBeUndefined();
+  expect(await item(gym, '2026-11')).toEqual({ a: 3000, kind: 'subs' });
+  // without a day: the amount by hand in that month's plan only
+  const pool = await createCategory('Бассейн', '🏊');
+  await turnRecurring(pool, true);
+  await setPlanAmount('2026-11', pool, 5000, 'fixed', 'GEL');
+  await savePayment({
+    ...NETFLIX,
+    merchant_key: null,
+    category_id: pool,
+    name: 'Бассейн',
+    due: null,
+    since_ym: '2026-11',
+  });
+  expect(await item(pool, '2026-10')).toBeUndefined();
+  expect(await item(pool, '2026-11')).toEqual({ a: 5000, kind: 'fixed' });
+});
