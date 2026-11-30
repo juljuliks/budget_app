@@ -1,6 +1,6 @@
 // A repeating payment saved (its charges past what is free in the plan: "Вычесть из сбережений?"), skipped, deleted; saved up
 // for or not (turned off with something saved, or deleted: asked first — what it had goes to this month's savings).
-import { currentYm, paymentShort, planEffect, recurringShort, takeLocked } from '@/db/plans';
+import { currentYm, fundsToCut, paymentShort, planEffect, recurringShort, takeLocked } from '@/db/plans';
 import {
   ONCE,
   categoryPayment,
@@ -122,12 +122,14 @@ async function check(input: PaymentInput, id: number | undefined, onDone: () => 
           replacing,
         )
       : await recurringShort(ym, charges, contribution);
-    if (over && over.locked > 0) {
+    if (over) {
       askTakeLocked({
         ...over,
+        // past 🔒: the funds' contributions (cut by their next fit)
+        funds: over.short > over.locked ? await fundsToCut(ym) : [],
         adding: id === undefined,
-        onYes: (take) => {
-          takeLocked(ym, take)
+        onYes: (took) => {
+          takeLocked(ym, took.locked)
             .then(() => write(input, id, onDone, saving))
             .catch(toastFailure('take locked', SAVE_FAILED));
         },

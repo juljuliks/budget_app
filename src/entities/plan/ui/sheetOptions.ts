@@ -72,5 +72,5 @@ export function patterns(minor: number | null, currency: Currency, ym: string) {
 export function savedText(k: PlanKind, label: string, adding: boolean, off: boolean, taken?: string): string {
   const plain = adding ? `«${label}» ${taken ? 'в плане' : 'добавлена в план'}` : `План «${label}» сохранён`;
   const done = off ? `${plain}, регулярные платежи выключены` : plain;
-  return taken ? `${done}, из 🔒 вычтено ${taken}` : done;
+  return taken ? `${done}, ${taken}` : done;
 }

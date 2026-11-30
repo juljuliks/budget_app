@@ -613,14 +613,14 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await pickZara('1000');
     expect(
       await screen.findByText(
-        `Свободного не хватает 360${N}₾, в сбережениях — 300${N}₾. План будет больше бюджета на 60${N}₾.`,
+        `Свободного не хватает 360${N}₾, в сбережениях и копилках — 300${N}₾. План будет больше бюджета на 60${N}₾.`,
       ),
     ).toBeTruthy();
     await tap('Отмена');
     expect(await screen.findByDisplayValue('1000')).toBeTruthy();
     expect(await (await getDb()).get('SELECT count(*) AS n FROM recurring_payments')).toEqual({ n: 0 });
     await tap('Сохранить');
-    await tap('Вычесть и добавить');
+    await tap('Всё равно добавить');
     expect(await screen.findByText('ZARA — следующее списание 10 ноября')).toBeTruthy();
     expect(await (await getDb()).get("SELECT locked_minor FROM plan_months WHERE ym = '2026-10'")).toEqual({
       locked_minor: 0,
@@ -705,8 +705,8 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     // RENT on the 3rd: the 10th is past — the 17th
     expect(await screen.findByText(/^17 октября 2026/)).toBeTruthy();
     await tap('Сохранить');
-    // 3 200 ₾ instead of the 800 by hand: past what is free — asked
-    await tap('Вычесть и добавить');
+    // 3 200 ₾ instead of the 800 by hand: past what is free and 🔒 — the month over its budget, asked
+    await tap('Всё равно добавить');
     await waitFor(async () =>
       expect(
         await (

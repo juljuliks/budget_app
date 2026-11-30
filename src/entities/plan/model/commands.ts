@@ -3,6 +3,7 @@ import {
   addUnplannedCover,
   coverFromLimit,
   RegularItem,
+  refreshFundItems,
   setItemDue,
   setPlanAmount,
   setRegularItem,
@@ -30,6 +31,8 @@ export async function savePlanAmount(
   due?: string | null,
 ) {
   await setPlanAmount(ym, categoryId, limitMinor, kind, currency, normPeriod, takeLocked);
+  // past 🔒: the funds' contributions fitted to what is left (the farthest cut first)
+  if (takeLocked === 'all') await refreshFundItems(ym);
   if (due !== undefined) await setItemDue(ym, categoryId, due);
   emitTransactionsChanged();
 }
@@ -61,6 +64,7 @@ export async function saveRegular(
   takeLocked: boolean | 'all' = false,
 ) {
   await setRegularItem(ym, categoryId, r, currency, takeLocked);
+  if (takeLocked === 'all') await refreshFundItems(ym);
   emitTransactionsChanged();
 }
 

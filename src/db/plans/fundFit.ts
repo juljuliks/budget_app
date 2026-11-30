@@ -85,3 +85,36 @@ export async function fitFunds(ym: string, nowYm: string): Promise<void> {
       ]);
   });
 }
+
+/** A fund's contribution in a month, in the budget's currency: what a plan past 🔒 can cut. */
+export type FundToCut = { category_id: number; label: string; minor: number };
+
+/**
+ * The month's funds' contributions, the farthest date first — a plan past what is free and 🔒 cuts them in this order
+ * (the next fit puts the nearest ones first). No budget — none.
+ */
+export async function fundsToCut(ym: string): Promise<FundToCut[]> {
+  const budget = await storedBudget(ym);
+  if (!budget) return [];
+  const db = await getDb();
+  const conv = await planConverter(ym);
+  const rows = await db.all<{
+    category_id: number;
+    limit_minor: number;
+    currency: string;
+    name: string;
+    emoji: string | null;
+  }>(
+    `SELECT p.category_id, p.limit_minor, p.currency, c.name, c.emoji FROM plan_items p JOIN categories c ON c.id = p.category_id
+      WHERE p.ym = ? AND p.kind = 'fund' AND p.limit_minor > 0`,
+    [ym],
+  );
+  return (await activeFunds(ym, db))
+    .sort(fundOrder)
+    .reverse()
+    .flatMap((f) => {
+      const r = rows.find((x) => x.category_id === f.category_id);
+      const minor = r ? (conv(r.limit_minor, r.currency, budget.currency) ?? 0) : 0;
+      return r && minor > 0 ? [{ category_id: r.category_id, label: `${r.emoji ?? ''} ${r.name}`.trim(), minor }] : [];
+    });
+}

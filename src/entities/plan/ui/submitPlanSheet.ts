@@ -1,14 +1,14 @@
 // The plan sheet's "Сохранить": a limit, a one-off payment, a fund, a regular payment
 // within the month, or the amount by hand of a category with regular payments; past what is free — 🔒 asked.
 import { Currency } from '@/db/fx';
-import { currentYm, NormPeriod, OverBudgetError, PlanKind } from '@/db/plans';
+import { currentYm, fundsToCut, NormPeriod, OverBudgetError, PlanKind } from '@/db/plans';
 import { addMonths } from '@/db/recurring';
 import { AMOUNT_HINT, SAVE_FAILED } from '@/shared/lib/strings';
-import { formatWithCurrency, parseAmountOrZero } from '@/shared/lib/money';
+import { parseAmountOrZero } from '@/shared/lib/money';
 import { toast, toastFailure } from '@/shared/ui/toast';
 import { savePlanAmount, saveRegular } from '../model/commands';
 import { turnOffRecurring } from './turnOffRecurring';
-import { askTakeLocked } from './askTakeLocked';
+import { askTakeLocked, tookText } from './askTakeLocked';
 import { offerCover } from './coverUnplanned';
 import { savedText } from './sheetOptions';
 import type { RegularEvery } from './RegularFields';
@@ -128,7 +128,7 @@ export async function submitPlanSheet({
       byHand ? 'fixed' : k,
       v.currency,
       v.norm,
-      takeLocked === true,
+      takeLocked,
       k === 'fixed' && !byHand ? (v.due ?? null) : undefined,
     );
   };
@@ -137,26 +137,25 @@ export async function submitPlanSheet({
   } catch (e) {
     if (!(e instanceof OverBudgetError)) throw e;
     const short = e.planned_minor - e.budget_minor;
-    // what isn't free is in "🔒 Отложить сразу": asked over the sheet, which stays open; a regular payment (an
-    // obligation, as a subscription) — whatever 🔒 has, the plan over its budget by the rest
-    if (short <= locked || (regular && locked > 0)) {
-      askTakeLocked({
-        short,
-        locked,
-        currency: e.currency,
-        adding,
-        onYes: (take) =>
-          write(regular ? 'all' : true)
-            .then(() => {
-              saved(formatWithCurrency(take, e.currency));
-              onClose();
-            })
-            .catch(toastFailure('save plan amount from savings', SAVE_FAILED)),
-      });
-      return false;
-    }
-    const room = `можно запланировать до ${free ? formatWithCurrency(free.minor, free.currency) : '0'}`;
-    return `Больше бюджета месяца: ${room}`;
+    // what isn't free: from "🔒 Отложить сразу", then the funds' contributions of the month (the farthest first), past
+    // them — over the budget; asked over the sheet, which stays open
+    const funds = short > locked ? await fundsToCut(ym) : [];
+    askTakeLocked({
+      short,
+      locked,
+      funds,
+      currency: e.currency,
+      adding,
+      onYes: (took) =>
+        // past 🔒: all of it, the funds fitted anew (the plan's items come first)
+        write(regular || took.funds > 0 || took.over > 0 ? 'all' : true)
+          .then(() => {
+            saved(tookText(took, e.currency));
+            onClose();
+          })
+          .catch(toastFailure('save plan amount from savings', SAVE_FAILED)),
+    });
+    return false;
   }
   saved();
   // a limit cut: what it frees may go to the spending outside the plan past its share

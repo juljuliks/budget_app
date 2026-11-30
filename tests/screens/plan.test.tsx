@@ -369,10 +369,16 @@ describe('6.3 the categories in the plan', () => {
     expect(after('Потрачено в октябре', 1)).toEqual(['305 ₾']);
     expect(after('В плане на сентябрь', 1)).toEqual(['600 ₾']);
     expect(after('В среднем в месяц (1 полный месяц)', 1)).toEqual(['≈ 500 ₾']);
-    // more than what is free and 🔒 together
+    // more than what is free and 🔒 together, no funds: the month goes over its budget — asked, «Отмена»
     await fireEvent.changeText(screen.getByDisplayValue('620'), '1300');
     await tap('Сохранить');
-    expect(await screen.findByText(/Больше бюджета месяца: можно запланировать до 860 ₾/)).toBeTruthy();
+    expect(await screen.findByText('Месяц уйдёт в минус')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Свободного не хватает 440 ₾, в сбережениях и копилках — 300 ₾. План будет больше бюджета на 140 ₾.',
+      ),
+    ).toBeTruthy();
+    await tap('Отмена');
     await fireEvent.changeText(screen.getByDisplayValue('1300'), '700');
     await tap('Раз в неделю · ≈ 158.06 ₾ в неделю');
     await tap('Сохранить');
@@ -503,11 +509,13 @@ describe('6.3 the categories in the plan', () => {
     await tap('Сохранить');
     expect(
       await screen.findByText(
-        'Свободного не хватает 440\u00a0₾, в сбережениях — 300\u00a0₾. План будет больше бюджета на 140\u00a0₾.',
+        'Свободного не хватает 440\u00a0₾, в сбережениях и копилках — 300\u00a0₾. План будет больше бюджета на 140\u00a0₾.',
       ),
     ).toBeTruthy();
-    await tap('Вычесть и сохранить');
-    expect(await screen.findByText('План «👕 Одежда» сохранён, из 🔒 вычтено 300\u00a0₾')).toBeTruthy();
+    await tap('Всё равно сохранить');
+    expect(
+      await screen.findByText('План «👕 Одежда» сохранён, из 🔒 вычтено 300\u00a0₾, план больше бюджета на 140\u00a0₾'),
+    ).toBeTruthy();
     const db = await getDb();
     expect(await db.get("SELECT locked_minor FROM plan_months WHERE ym = '2026-10'")).toEqual({ locked_minor: 0 });
     expect(
@@ -658,12 +666,19 @@ describe('6.3.2 adding to the plan, step by step', () => {
     expect(await item('Такси')).toMatchObject({ a: 10000 });
   });
 
-  test('more than is free: "Вычесть и добавить" takes it from 🔒; more than 🔒 too — refused', async () => {
+  test('more than is free: "Вычесть и добавить" takes it from 🔒; more than 🔒 too, no funds — «Месяц уйдёт в минус»', async () => {
     await tap('Добавить в план');
     await tap('Добавить в план: 🚕 Такси');
     await fireEvent.changeText(await screen.findByPlaceholderText('0'), '600');
     await tap('Добавить в план');
-    expect(await screen.findByText(/Больше бюджета месяца: можно запланировать до 240 ₾/)).toBeTruthy();
+    expect(await screen.findByText('Месяц уйдёт в минус')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Свободного не хватает 360 ₾, в сбережениях и копилках — 300 ₾. План будет больше бюджета на 60 ₾.',
+      ),
+    ).toBeTruthy();
+    await tap('Отмена');
+    expect(await item('Такси')).toBeUndefined();
     await fireEvent.changeText(screen.getByDisplayValue('600'), '300');
     await tap('Добавить в план');
     expect(await screen.findByText('Свободного не хватает 60 ₾ — их можно взять из сбережений.')).toBeTruthy();
@@ -689,6 +704,33 @@ test("6.3.2 added in the next month's plan: there only, a regular payment too (i
   expect(await screen.findByText('«🚕 Такси» добавлена в план')).toBeTruthy();
   expect(await item('Такси', '2026-11')).toMatchObject({ a: 10000 });
   expect(await item('Такси', '2026-10')).toBeUndefined();
+});
+
+test("6.3.4 past what is free and 🔒: the funds' contributions of the month; past them too — «Месяц уйдёт в минус»", async () => {
+  // «👕 Одежда» — a fund: 940 ₾ this month, all of 🔒 (300) in it; nothing free
+  await openPlan(lateFund);
+  await tap('Добавить в план');
+  await tap('Добавить в план: 🚕 Такси');
+  await fireEvent.changeText(await screen.findByPlaceholderText('0'), '1000');
+  await tap('Добавить в план');
+  expect(await screen.findByText('Месяц уйдёт в минус')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Свободного не хватает 1 000 ₾, в сбережениях и копилках — 940 ₾. План будет больше бюджета на 60 ₾.',
+    ),
+  ).toBeTruthy();
+  await tap('Отмена');
+  await fireEvent.changeText(screen.getByDisplayValue('1000'), '500');
+  await tap('Добавить в план');
+  expect(await screen.findByText('Вычесть из сбережений?')).toBeTruthy();
+  expect(
+    screen.getByText('Свободного не хватает 500 ₾, в 🔒 ничего нет: 500 ₾ — из взносов копилок в этом месяце.'),
+  ).toBeTruthy();
+  expect(after('Вычесть из сбережений?', 5).slice(1)).toEqual(['👕 Одежда', '940 ₾', '440 ₾', '(−53%)']);
+  await tap('Вычесть и добавить');
+  expect(await screen.findByText('«🚕 Такси» в плане, из копилок вычтено 500 ₾')).toBeTruthy();
+  expect(await item('Такси')).toMatchObject({ a: 50000 });
+  await waitFor(async () => expect(await item('Одежда')).toMatchObject({ a: 44000 }));
 });
 
 describe('6.3.2a search in «Добавить в план»', () => {

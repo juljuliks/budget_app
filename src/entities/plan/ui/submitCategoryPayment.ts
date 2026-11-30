@@ -2,7 +2,7 @@
 // not ("Откладывать каждый месяц?": turned off with something saved — asked first); this month's charges and a new
 // contribution past what is free — "Вычесть из сбережений?".
 import { Currency } from '@/db/fx';
-import { currentYm, OverBudgetError, paymentShort, planEffect, takeLocked } from '@/db/plans';
+import { currentYm, fundsToCut, OverBudgetError, paymentShort, planEffect, takeLocked } from '@/db/plans';
 import { categoryPayment } from '@/db/recurring';
 import { formatWithCurrency } from '@/shared/lib/money';
 import { monthGen } from '@/shared/lib/dates';
@@ -11,7 +11,7 @@ import type { SavingChoice } from '../model/usePaymentSaving';
 import { SAVE_FAILED } from '@/shared/lib/strings';
 import { toastError, toastFailure } from '@/shared/ui/toast';
 import { saveCategoryPayment } from '../model/commands';
-import { askTakeLocked } from './askTakeLocked';
+import { askTakeLocked, tookText } from './askTakeLocked';
 import type { PlanAmountTarget } from './PlanAmountModal';
 
 /** `due` null — a monthly one without a day: the amount by hand in each month's plan */
@@ -97,15 +97,17 @@ async function checkAndSave(
   onClose?: () => void,
 ): Promise<string | null | false> {
   const over = await shortOf(ym, categoryId, p);
-  if (over && over.locked > 0) {
+  if (over) {
     askTakeLocked({
       ...over,
+      // past 🔒: the funds' contributions (cut by their next fit)
+      funds: over.short > over.locked ? await fundsToCut(ym) : [],
       adding,
-      onYes: (take) =>
-        takeLocked(ym, take)
+      onYes: (took) =>
+        takeLocked(ym, took.locked)
           .then(() => saveCategoryPayment(ym, categoryId, p))
           .then(() => {
-            done(formatWithCurrency(take, over.currency));
+            done(tookText(took, over.currency));
             onClose?.();
           })
           .catch(toastFailure('save category payment from savings', SAVE_FAILED)),

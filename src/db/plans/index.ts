@@ -20,6 +20,7 @@ export * from './fundEntries';
 export * from './fundWrites';
 export * from './fundMonth';
 export * from './fundForecast';
+export { fundsToCut, type FundToCut } from './fundFit';
 export * from './close';
 export * from './closeWrites';
 export type { PaymentChoice } from './closePayments';
