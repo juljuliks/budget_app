@@ -39,7 +39,8 @@ type Props = {
 /**
  * The month's ring: what is spent or how the budget is planned (the tab «Траты» / «План» over the stats). The ring is half the block wide; beside it the biggest slices,
  * «Подробнее» — «Распределение бюджета», every piece of the plan — under the cut «Категории» / «Разделы». In the hole
- * the total spent of the plan or the budget and what is free (a tap — its sheet); a segment tapped — its slice.
+ * the total spent of the plan or the budget and what is free (a tap — its sheet); a segment tapped — its slice. Nothing
+ * spent: the empty ring alone, in the middle.
  */
 export default function MonthDonut({ stats, view, plannedAll, input, word, onBudget }: Props) {
   const [cut, setCut] = useState<DonutCut>('category');
@@ -78,6 +79,8 @@ export default function MonthDonut({ stats, view, plannedAll, input, word, onBud
         color: c.color,
         value: c.spent_minor,
       }));
+  // nothing spent: the empty ring alone — no cut, legend or «Подробнее»
+  const empty = shown === 'spent' && stats.spent_minor <= 0;
   const pick = (k: string | null) => setSelected(k);
   const change =
     <T,>(set: (v: T) => void) =>
@@ -94,7 +97,7 @@ export default function MonthDonut({ stats, view, plannedAll, input, word, onBud
   return (
     <View style={styles.donutWrap}>
       {ring ? (
-        <View style={styles.donutRow}>
+        <View style={[styles.donutRow, empty && styles.donutAlone]}>
           <Donut
             size={ring}
             thickness={thickness}
@@ -127,15 +130,17 @@ export default function MonthDonut({ stats, view, plannedAll, input, word, onBud
             )}
           </Donut>
           {/* at the right: the cut, what the ring is made of, «Подробнее» — the budget's every piece */}
-          <View style={styles.donutSide}>
-            <CutTabs value={cut} onChange={change(setCut)} style={styles.donutCuts} />
-            <Legend
-              items={items}
-              selected={selected}
-              onPick={(k) => pick(selected === k ? null : k)}
-              onMore={plannedAll > 0 ? () => setMore(true) : undefined}
-            />
-          </View>
+          {empty ? null : (
+            <View style={styles.donutSide}>
+              <CutTabs value={cut} onChange={change(setCut)} style={styles.donutCuts} />
+              <Legend
+                items={items}
+                selected={selected}
+                onPick={(k) => pick(selected === k ? null : k)}
+                onMore={plannedAll > 0 ? () => setMore(true) : undefined}
+              />
+            </View>
+          )}
         </View>
       ) : null}
       <DistributionSheet

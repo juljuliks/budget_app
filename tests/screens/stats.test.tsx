@@ -259,6 +259,11 @@ describe('5.1 a month', () => {
     expect(await screen.findByText('Ноябрь 2026')).toBeTruthy();
     expect(await screen.findByText('🛒 Продукты')).toBeTruthy();
     expect(screen.getByLabelText('Добавить в план')).toBeTruthy();
+    // 5.1.2 nothing spent: the empty ring alone — no cut, legend or «Подробнее»
+    expect(screen.getByText('Потрачено')).toBeTruthy();
+    expect(screen.queryByText('Категории')).toBeNull();
+    expect(screen.queryByText('Разделы')).toBeNull();
+    expect(screen.queryByText('Подробнее ›')).toBeNull();
     for (let i = 0; i < 5; i++) await tap('Следующий месяц');
     expect(await screen.findByText('Апрель 2027')).toBeTruthy();
     expect(screen.getByLabelText('Следующий месяц').props.accessibilityState?.disabled).toBe(true);

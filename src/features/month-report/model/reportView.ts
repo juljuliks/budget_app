@@ -12,11 +12,21 @@ export const reportTitle = (ym: string) => {
 
 type Part = [string, number];
 
+/**
+ * «Отложено» of the month, as its report's hero says it: a month closed — what its «Итоги месяца» said was put aside;
+ * otherwise budget − spending (below zero — the overspend). null — no budget.
+ */
+export const putAside = (r: Pick<MonthReport, 'saved' | 'planFact'>) =>
+  r.saved === null || r.saved < 0 ? r.saved : (r.planFact?.fact ?? r.saved);
+
 export function reportView(r: MonthReport, currency: Currency) {
   const money = (v: number) => formatWithCurrency(Math.round(v), r.currency ?? currency);
   // a year is an estimate: whole units
   const perYear = (v: number) => formatWithCurrency(Math.round(yearly(v) / 100) * 100, r.currency ?? currency);
-  const diff = r.saved !== null && r.previousSaved !== null ? Math.round(r.saved - r.previousSaved) : 0;
+  // what was put aside against the month before; an overspend put nothing aside (not less than nothing)
+  const put = putAside(r);
+  const diff =
+    put !== null && r.previousSaved !== null ? Math.round(Math.max(0, put) - Math.max(0, r.previousSaved)) : 0;
   const better = Math.max(0, diff);
   const worse = Math.max(0, -diff);
   // each block's amounts this month; the header shows them together × 12, its ⓘ lists them
@@ -81,7 +91,6 @@ export function reportView(r: MonthReport, currency: Currency) {
     worse > 0 ||
     (r.saved !== null && r.couldSaveMore > 0);
   // «12% бюджета · цель 15%», «8% дохода»: what was put aside of them
-  const put = r.planFact?.fact ?? r.saved;
   const ofBudget =
     put !== null && put > 0 && r.budget
       ? `${Math.round((put / r.budget) * 100)}% бюджета${r.goalPct !== null ? ` · цель ${r.goalPct}%` : ''}`

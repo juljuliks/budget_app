@@ -76,10 +76,9 @@ export default function ReportHero({ v, onCloseMonth }: { v: ReportView; onClose
       ) : null}
       {v.ofBudget ? <Text style={styles.caption}>{v.ofBudget}</Text> : null}
       {v.ofIncome ? <Text style={styles.caption}>{v.ofIncome}</Text> : null}
-      {r.previousSaved !== null && Math.round(r.saved) !== Math.round(r.previousSaved) ? (
-        <Text style={[styles.caption, r.saved > r.previousSaved ? styles.good : styles.over]}>
-          На {v.savedMoney(Math.abs(r.saved - r.previousSaved))} {r.saved > r.previousSaved ? 'больше' : 'меньше'}, чем
-          месяцем раньше
+      {v.better > 0 || v.worse > 0 ? (
+        <Text style={[styles.caption, v.better > 0 ? styles.good : styles.over]}>
+          На {v.savedMoney(v.better || v.worse)} {v.better > 0 ? 'больше' : 'меньше'}, чем месяцем раньше
         </Text>
       ) : null}
       <MonthNumbers v={v} />

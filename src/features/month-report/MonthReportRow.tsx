@@ -5,6 +5,7 @@ import { openReport } from '@/shared/navigation/reports';
 import { ChevronRightIcon } from '@/shared/ui/icons';
 import Masked from '@/shared/ui/Masked';
 import { colors } from '@/shared/theme/theme';
+import { putAside } from './model/reportView';
 import { useMonthReport } from './model/useMonthReport';
 import { styles } from './ui/styles';
 
@@ -16,6 +17,8 @@ export default function MonthReportRow({ ym }: { ym: string }) {
   const r = useMonthReport(ym).report;
   // no plan that month: no report
   if (!r || !r.hasPlan) return null;
+  // as the report says it: a month closed — what its «Итоги месяца» said
+  const put = putAside(r);
   const money = (v: number) => formatWithCurrency(v, r.currency);
   // «Отложено» in the month's budget currency
   const saved = (v: number) =>
@@ -28,14 +31,14 @@ export default function MonthReportRow({ ym }: { ym: string }) {
       accessibilityHint="Открыть отчёт за месяц"
     >
       <Text style={styles.rowText} numberOfLines={2}>
-        {r.saved === null ? (
+        {put === null ? (
           `Потрачено ${money(r.spent)}`
-        ) : r.saved >= 0 ? (
+        ) : put >= 0 ? (
           <>
-            Отложено <Masked style={styles.savedInline}>{saved(r.saved)}</Masked>
+            Отложено <Masked style={styles.savedInline}>{saved(put)}</Masked>
           </>
         ) : (
-          <Text style={styles.over}>Бюджет превышен на {saved(-r.saved)}</Text>
+          <Text style={styles.over}>Бюджет превышен на {saved(-put)}</Text>
         )}
         {r.couldSaveMore > 0 ? <Text style={styles.muted}> · могли ещё {money(r.couldSaveMore)}</Text> : null}
       </Text>

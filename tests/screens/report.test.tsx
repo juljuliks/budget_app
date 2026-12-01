@@ -3,6 +3,7 @@ import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import { openApp, screen, tap, texts, openHistoryPage, toStory, rowOf, openStories, openYearStories } from './app';
 import { buy, on, planned } from '../e2e/seeds';
 import { getDb } from '../../src/db';
+import { setPlanBudget } from '../../src/db/plans';
 
 async function openHistory() {
   await openApp(planned);
@@ -336,6 +337,24 @@ describe('7.1.1a a fresh report: the banner over the stats and its stories', () 
     expect(screen.getByText(/^Отложено [\d ]+ ₾ · ещё 4 дня$/)).toBeTruthy();
     await tap('Отчёт за сентябрь');
     expect(await screen.findByText('Отчёт · Сентябрь 2026')).toBeTruthy();
+  });
+
+  test("a month closed: the banner, the line and the stories say «Отложено» by its «Итоги»; past an overspend 0 isn't «больше»", async () => {
+    const w = require('../../src/stats/reportWindow');
+    spies.push(jest.spyOn(w, 'freshMonth').mockReturnValue({ ym: '2026-09', daysLeft: 4 }));
+    spies.push(jest.spyOn(w, 'isMonthFresh').mockImplementation((ym) => ym === '2026-09'));
+    await openApp(async () => {
+      await planned();
+      // August: 100 ₾ budget, 400 ₾ spent — an overspend; September closed: «Сколько удалось отложить?» — «Нет»
+      await setPlanBudget('2026-08', 10000, 'GEL', 0, true, 0);
+      await (await getDb()).run("INSERT INTO month_closes (ym, saved, closed_at) VALUES ('2026-09', 'no', 1)");
+    });
+    await tap('Статистика');
+    expect(await screen.findByText('Отложено 0 ₾ · ещё 4 дня')).toBeTruthy();
+    await tap('Отчёт за сентябрь');
+    expect(await screen.findByText('Отчёт · Сентябрь 2026')).toBeTruthy();
+    expect(inReport('Отложено', 1)).toEqual(['0 ₾']);
+    expect(screen.queryByText(/чем месяцем раньше/)).toBeNull();
   });
 
   test('past it: no banner', async () => {

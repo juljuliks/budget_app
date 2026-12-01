@@ -13,6 +13,8 @@ export const styles = StyleSheet.create({
   // over the ring «Траты» / «План»; the ring at the left, half the block; at its right the cut — «Категории» /
   // «Разделы» as words with an underline, not a second segmented — and the legend
   donutRow: { flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'stretch', gap: space[16] },
+  // nothing spent: the ring alone, in the middle
+  donutAlone: { justifyContent: 'center' },
   donutSide: { flex: 1, minWidth: 0 },
   donutCuts: { marginBottom: space[10] },
   cutTabs: {

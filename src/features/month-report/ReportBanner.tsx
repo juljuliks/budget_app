@@ -5,7 +5,7 @@ import { plural } from '@/shared/lib/format';
 import { openMonthReport, openYearReport } from '@/shared/navigation/sheets';
 import Banner from '@/shared/ui/Banner';
 import { freshMonth, freshYear } from '@/stats/reportWindow';
-import { reportView } from './model/reportView';
+import { putAside, reportView } from './model/reportView';
 import { useMonthReport } from './model/useMonthReport';
 import { space } from '@/shared/theme/tokens';
 
@@ -25,6 +25,8 @@ export default function ReportBanner() {
   const year = freshYear(now);
   const { report: r } = useMonthReport(month?.ym ?? null);
   const v = r && r.hasPlan ? reportView(r, r.currency) : null;
+  // as the report says it: a month closed — what its «Итоги месяца» said
+  const put = r ? putAside(r) : null;
   const ongoing = month !== null && month.ym === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   return (
     <>
@@ -32,9 +34,7 @@ export default function ReportBanner() {
         <Card
           title={`Отчёт за ${MONTHS_NOM[Number(month.ym.slice(5)) - 1]}`}
           note={[
-            r!.saved !== null && r!.saved >= 0
-              ? `${ongoing ? 'Пока отложено' : 'Отложено'} ${v.savedMoney(r!.saved)}`
-              : '',
+            put !== null && put >= 0 ? `${ongoing ? 'Пока отложено' : 'Отложено'} ${v.savedMoney(put)}` : '',
             days(month.daysLeft),
           ]
             .filter(Boolean)
