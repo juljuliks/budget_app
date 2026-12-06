@@ -51,8 +51,9 @@ export async function fundsTaken(ym: string, db: Db): Promise<number> {
 }
 
 /**
- * The month's 🔒 by its %: the % of its budget less what was taken this month (the funds' too). A month without a % or a
- * budget keeps what it has. Returns the new 🔒 (null — not by a %).
+ * The month's 🔒 by its %: the % of its budget less what was taken this month (the funds' too). What the plan took is
+ * kept as far as the new % has it: a lower % (0 — nothing) takes it down too, so nothing past the % comes back to 🔒
+ * later. A month without a % or a budget keeps what it has. Returns the new 🔒 (null — not by a %).
  */
 export async function relockMonth(ym: string, db?: Db): Promise<number | null> {
   db ??= await getDb();
@@ -61,8 +62,10 @@ export async function relockMonth(ym: string, db?: Db): Promise<number | null> {
     [ym],
   );
   if (!m || m.budget === null || m.pct === null) return null;
-  const locked = Math.max(0, lockedByPct(m.budget, m.pct) - m.taken - (await fundsTaken(ym, db)));
-  await db.run('UPDATE plan_months SET locked_minor = ? WHERE ym = ?', [locked, ym]);
+  const left = Math.max(0, lockedByPct(m.budget, m.pct) - (await fundsTaken(ym, db)));
+  const taken = Math.min(m.taken, left);
+  const locked = left - taken;
+  await db.run('UPDATE plan_months SET locked_minor = ?, locked_taken_minor = ? WHERE ym = ?', [locked, taken, ym]);
   return locked;
 }
 

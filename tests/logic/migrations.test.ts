@@ -707,4 +707,20 @@ describe('migrations', () => {
     await migrate(db);
     expect(await db.get("SELECT value FROM app_settings WHERE key = 'locked_pct'")).toBeUndefined();
   });
+  test('migration 74: a month whose 🔒 and what was taken are past its % — within it (0% — nothing); a closed one, one within — kept', async () => {
+    const db = openDatabase(':memory:');
+    await migrate(db, MIGRATIONS.slice(0, 73));
+    // 2026-12: 0% typed after the plan took 621.16 $, 356.05 of it given back; 2026-11: 10% with 300 taken, closed;
+    // 2027-01: 20% — 800, 500 locked and 200 taken (100 less — the plan left no more): as it is
+    await db.run(`INSERT INTO plan_months (ym, budget_minor, budget_currency, locked_pct, locked_minor, locked_taken_minor) VALUES
+      ('2026-11', 400000, 'USD', 10, 35605, 30000), ('2026-12', 400000, 'USD', 0, 35605, 26511),
+      ('2027-01', 400000, 'USD', 20, 50000, 20000)`);
+    await db.run("INSERT INTO month_closes (ym, closed_at) VALUES ('2026-11', 1)");
+    await migrate(db);
+    expect(await db.all('SELECT ym, locked_minor AS l, locked_taken_minor AS t FROM plan_months ORDER BY ym')).toEqual([
+      { ym: '2026-11', l: 35605, t: 30000 },
+      { ym: '2026-12', l: 0, t: 0 },
+      { ym: '2027-01', l: 50000, t: 20000 },
+    ]);
+  });
 });

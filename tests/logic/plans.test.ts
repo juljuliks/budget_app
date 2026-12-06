@@ -417,6 +417,28 @@ describe('«🔒 Отложить сразу», % of the budget', () => {
     expect(await row(M1)).toEqual({ l: 30000, p: 15, t: 0 });
   });
 
+  test("0% typed after the plan took from 🔒: nothing locked, nothing comes back later; the next month — the settings' %", async () => {
+    await setLockedPct(15, NOW);
+    await setPlanBudget(M1, 200000, 'GEL');
+    await addPlanItem(M1, 1);
+    await setPlanAmount(M1, 1, 180000, undefined, undefined, undefined, true);
+    expect(await row(M1)).toEqual({ l: 20000, p: 15, t: 10000 });
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, undefined, undefined, 0);
+    expect(await row(M1)).toEqual({ l: 0, p: 0, t: 0 });
+    // the plan back down: nothing to give back
+    await setPlanAmount(M1, 1, 100000);
+    expect((await getPlanBudget(M1))!.locked_minor).toBe(0);
+    expect(await getPlanBudget(M2)).toEqual(expect.objectContaining({ locked_pct: 15, locked_minor: 30000 }));
+    // a lower % than was taken: taken as far as it has it — 5% is 10 000, all of it taken by the plan
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, undefined, undefined, 15);
+    await setPlanAmount(M1, 1, 185000, undefined, undefined, undefined, true);
+    expect(await row(M1)).toEqual({ l: 15000, p: 15, t: 15000 });
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, undefined, undefined, 5);
+    expect(await row(M1)).toEqual({ l: 0, p: 5, t: 10000 });
+    await setPlanAmount(M1, 1, 100000);
+    expect((await getPlanBudget(M1))!.locked_minor).toBe(10000);
+  });
+
   test("the budget sheet: this month's own % (any) or amount; the next month keeps its own", async () => {
     await setLockedPct(15, NOW);
     await setPlanBudget(M1, 200000, 'GEL');

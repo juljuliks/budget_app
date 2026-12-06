@@ -46,7 +46,8 @@ export function lockedOfForm(budget: PlanBudget | null, mode: LockedMode, text: 
   const pct = parsePct(text);
   if (pct === null) return { kind: 'none', locked: 0 };
   const full = Math.round((amount * pct) / 100);
-  const taken = budget?.locked_taken_minor ?? 0;
+  // what was taken, as far as the new % has it (0% — nothing taken, nothing locked)
+  const taken = Math.min(budget?.locked_taken_minor ?? 0, full);
   return {
     kind: 'pct',
     pct,

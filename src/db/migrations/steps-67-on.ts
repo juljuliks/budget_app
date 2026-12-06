@@ -131,6 +131,31 @@ async function lockedPct(db: Db) {
   await db.run('UPDATE plan_months SET locked_pct = ? WHERE ym >= ?', [pct, ym]);
 }
 
+/**
+ * A month by its % whose 🔒 and what was taken from it are past the % (lowered — 0% too — after the plan took from it,
+ * then given back to 🔒): what was taken — as far as the % has it, 🔒 — no more than the rest. Closed months are history.
+ */
+async function lockedWithinPct(db: Db) {
+  const months = await db.all<{ ym: string; full: number; locked: number; taken: number; funds: number }>(
+    `SELECT m.ym, CAST(round(m.budget_minor * m.locked_pct / 100.0) AS INTEGER) AS full, m.locked_minor AS locked,
+      m.locked_taken_minor AS taken,
+      coalesce((SELECT sum(taken_minor) FROM plan_items WHERE ym = m.ym AND kind = 'fund'), 0) AS funds
+      FROM plan_months m
+      WHERE m.budget_minor IS NOT NULL AND m.locked_pct IS NOT NULL
+        AND m.ym NOT IN (SELECT ym FROM month_closes WHERE closed_at IS NOT NULL)`,
+  );
+  for (const m of months) {
+    const left = Math.max(0, m.full - m.funds);
+    if (m.locked + m.taken <= left) continue;
+    const taken = Math.min(m.taken, left);
+    await db.run('UPDATE plan_months SET locked_minor = ?, locked_taken_minor = ? WHERE ym = ?', [
+      Math.min(m.locked, left - taken),
+      taken,
+      m.ym,
+    ]);
+  }
+}
+
 /** Migrations 67 and on. */
 export const STEPS_67_ON: MigrationStep[][] = [
   // 67: a category's kind in the plan ("В плане" on its page) — what its item is and what a new month gets of it:
@@ -182,4 +207,7 @@ export const STEPS_67_ON: MigrationStep[][] = [
   // 73: the spending of a period (the stats, the norms, the reports read spend_parts by kind and date): a kind's
   // operations of those dates found at once, not every purchase read and the dates checked one by one
   ['CREATE INDEX IF NOT EXISTS idx_tx_kind_occurred ON transactions(kind, occurred_at)'],
+  // 74: «🔒 Отложить сразу» of a month by its % never past it: a % lowered (0 — nothing) after the plan took from 🔒 had
+  // what was taken come back to 🔒 later
+  [lockedWithinPct],
 ];

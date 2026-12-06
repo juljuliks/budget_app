@@ -39,8 +39,15 @@ test('a %: of the amount typed, less what was taken; by whom', () => {
   expect(lockedOfForm(budget({ locked_taken_minor: 3500, locked_funds_minor: 0 }), 'pct', '15', 200000)).toMatchObject({
     funds: false,
   });
-  // more taken than the % gives: nothing left
-  expect(lockedOfForm(budget({ locked_taken_minor: 40000 }), 'pct', '15', 200000).locked).toBe(0);
+  // more taken than the % gives: nothing left, taken — as far as the % has it (0% — nothing taken)
+  expect(lockedOfForm(budget({ locked_taken_minor: 40000 }), 'pct', '15', 200000)).toMatchObject({
+    locked: 0,
+    taken: 30000,
+  });
+  expect(lockedOfForm(budget({ locked_taken_minor: 40000 }), 'pct', '0', 200000)).toMatchObject({
+    locked: 0,
+    taken: 0,
+  });
   // any whole %, not only the settings' stops
   expect(lockedOfForm(budget({}), 'pct', '7', 200000)).toMatchObject({ pct: 7, locked: 14000 });
 });

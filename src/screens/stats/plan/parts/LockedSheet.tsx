@@ -68,7 +68,7 @@ export default function LockedSheet({
               : l.kind === 'none'
                 ? 'Не задано: в сбережения уйдёт только то, что останется в конце месяца.'
                 : l.kind === 'pct' && l.taken > 0
-                  ? `${l.pct}% бюджета — ${money(l.full)}, ${l.funds ? 'копилкам' : 'плану'} не хватило свободного −${money(Math.min(l.taken, l.full))}: отложено ${money(l.locked)}.`
+                  ? `${l.pct}% бюджета — ${money(l.full)}, ${l.funds ? 'копилкам' : 'плану'} не хватило свободного −${money(l.taken)}:отложено ${money(l.locked)}.`
                   : `${money(l.locked)} — сразу в сбережения в этом месяце: план и траты вне плана их не займут.`}
         </Text>
         <TextLink label="Все месяцы — в Настройках" onPress={onSettings} style={plan.settingsLink} />
