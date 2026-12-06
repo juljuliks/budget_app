@@ -2,11 +2,13 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { BottomTabNavigationProp, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { HeaderBackground } from '@react-navigation/elements';
 import { OperationsScreen } from '@/screens/operations';
 import { StatsHome, TrendsButton } from '@/screens/stats';
 import { HideAmountsButton } from '@/features/hide-amounts';
 import { confirmShowAmounts } from '@/features/app-lock';
 import { MenuButton } from '@/features/settings';
+import { UpdateHeaderBar } from '@/features/app-update';
 import { HistoryIcon, StatsIcon } from '@/shared/ui/icons';
 import { colors } from '@/shared/theme/theme';
 import { countUnseenTransactions } from '@/db/transactions';
@@ -56,6 +58,12 @@ export default function MainTabs() {
           tabBarStyle: { height: 64, paddingTop: space[6], paddingBottom: space[10] },
           tabBarIconStyle: { marginBottom: -2 },
           tabBarLabelStyle: { fontSize: font.caption },
+          // the update downloading: a bar along the header's bottom
+          headerBackground: (props) => (
+            <HeaderBackground {...props}>
+              <UpdateHeaderBar />
+            </HeaderBackground>
+          ),
         }}
       >
         <Tab.Screen

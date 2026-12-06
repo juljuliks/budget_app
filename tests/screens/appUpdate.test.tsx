@@ -132,3 +132,27 @@ it('9.13.9 a version the notification said: no toast on opening the app', async 
   expect(fetchMock).toHaveBeenCalled();
   expect(screen.queryByText('Доступна версия 1.0.162')).toBeNull();
 });
+
+it('9.13.10 downloading: a bar along the tab header, filling up as it goes; gone when done', async () => {
+  let progress: (p: number) => void = () => {};
+  let done: (path: string) => void = () => {};
+  mockNative.download.mockImplementationOnce(
+    (_url, onProgress) =>
+      new Promise<string>((resolve) => {
+        progress = onProgress;
+        done = resolve;
+      }),
+  );
+  await openApp();
+  await screen.findByText('Доступна версия 1.0.162');
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  await tap('Обновить');
+  // the size not known yet: «Скачивается…»
+  expect((await screen.findByRole('progressbar')).props.accessibilityLabel).toBe('Скачивается…');
+  await act(async () => progress(40));
+  expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ min: 0, max: 100, now: 40 });
+  expect(screen.getByLabelText('Скачивается… 40%')).toBeTruthy();
+  await act(async () => done('/cache/updates/update.apk'));
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(mockNative.install).toHaveBeenCalledWith('/cache/updates/update.apk');
+});
