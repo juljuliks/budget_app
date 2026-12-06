@@ -8,22 +8,35 @@ import { formatWithCurrency } from '@/shared/lib/money';
 
 export const KIND_TITLE = 'В плане';
 export const SETUP = 'Настроить';
+export const LIMIT_SUMMARY = 'Траты с лимитом';
 export const CHANGE = 'Изменить';
 
-export const KIND_OPTIONS: ReadonlyArray<readonly [CategoryPlanKind, string, string]> = [
-  ['limit', 'Траты с лимитом', 'Еда, кафе, одежда — сумма меняется, следим, сколько осталось'],
-  ['regular', 'Регулярный платёж', 'Обеды, аренда, страховка — каждый день, неделю, месяц или реже'],
-  ['oneoff', 'Разовый платёж', 'Подарок, ремонт, врач — добавляете в план месяца, когда нужно'],
-  ['fund', 'Копилка', 'Копить на нечастую трату — отпуск, технику: сумма к дате, взнос каждый месяц'],
+/**
+ * What the category is in the plan, on its page: «Каждый месяц» (a limit or a regular payment — which one, the plan's
+ * sheet says), «Копилка», «Не выбрано» (added to a month's plan when needed).
+ */
+export type KindChoice = 'monthly' | 'fund' | 'none';
+
+export const KIND_OPTIONS: ReadonlyArray<readonly [KindChoice, string, string]> = [
+  ['monthly', 'Каждый месяц', 'Еда, кафе, аренда, обеды — лимит или платёж; как именно — в плане месяца'],
+  ['fund', 'Копилка', 'Отпуск, техника, страховка раз в год — копить к дате, взнос каждый месяц'],
+  ['none', 'Не выбрано', 'Подарок, ремонт, врач — добавляете в план месяца, когда нужно'],
 ];
 
 /** Under the kinds: what a new month gets of it. */
-export const KIND_HINTS: Record<CategoryPlanKind, string> = {
-  limit: 'Сумма и «Как тратите» — в плане месяца; дальше переходят в следующие.',
-  regular: 'Как часто — здесь; сумма — в плане месяца, дальше переходит в следующие (реже раза в месяц — здесь).',
-  oneoff: 'В следующий месяц не переходит.',
+export const KIND_HINTS: Record<KindChoice, string> = {
+  monthly: 'Переходит в следующие месяцы: лимит или платёж, сумма — как в плане месяца.',
   fund: 'Траты категории берутся из копилки и не тратят бюджет месяца.',
+  none: 'В следующий месяц не переходит.',
 };
+
+/** The choice of a category's kind; never set — «Не выбрано». */
+export const choiceOf = (k: CategoryPlanKind | null): KindChoice =>
+  k === 'limit' || k === 'regular' ? 'monthly' : k === 'fund' ? 'fund' : 'none';
+
+/** The kind a choice saves: every month starts as a limit (the plan's sheet says how). */
+export const kindOf = (c: KindChoice): CategoryPlanKind =>
+  c === 'monthly' ? 'limit' : c === 'fund' ? 'fund' : 'oneoff';
 
 /** "1 200 ₾ · раз в год" — the category's own payment rarer than monthly; a monthly one's amount is the plan's: "каждый месяц". */
 export const paymentSummary = (p: Pick<RecurringPayment, 'amount_minor' | 'currency' | 'period' | 'until'>) =>
@@ -37,8 +50,10 @@ export const withinMonthSummary = (every: 'day' | 'week', weekdays: number, unti
 
 const withEnd = (text: string, until: string | null) => (until ? `${text} · до ${longDay(until)}` : text);
 
-/** "1 500 $ к 31 июля 2027" — a fund. */
-export const fundSummary = (target: number, currency: string, due: string) =>
-  `${formatWithCurrency(target, currency)} к ${dayTitle(due)}`;
+/** "1 500 $ к 31 июля 2027" — a fund; one that repeats: "1 200 ₾ · раз в год · 3 марта 2027" (its next charge). */
+export const fundSummary = (target: number, currency: string, due: string, period: number | null) =>
+  period
+    ? `${formatWithCurrency(target, currency)} · ${periodText(period)} · ${dayTitle(due)}`
+    : `${formatWithCurrency(target, currency)} к ${dayTitle(due)}`;
 
 export const kindSaved = (label: string) => `«${label}»: вид в плане сохранён`;

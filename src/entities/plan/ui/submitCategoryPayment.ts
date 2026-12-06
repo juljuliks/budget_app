@@ -31,7 +31,7 @@ export async function submitCategoryPayment(
   target: PlanAmountTarget,
   p: Payment,
   adding: boolean,
-  saved: (taken?: string) => void,
+  saved: (taken?: string) => Promise<void>,
   onClose: () => void,
   free: Free,
 ): Promise<string | null | false> {
@@ -46,10 +46,7 @@ export async function submitCategoryPayment(
           text: 'Не откладывать',
           style: 'destructive',
           onPress: () => {
-            checkAndSave(ym, target.category_id, p, adding, free, (taken) => {
-              saved(taken);
-              onClose();
-            })
+            checkAndSave(ym, target.category_id, p, adding, free, (taken) => saved(taken).then(onClose))
               .then((err) => {
                 if (err) toastError(err);
               })
@@ -93,7 +90,7 @@ async function checkAndSave(
   p: Payment,
   adding: boolean,
   free: Free,
-  done: (taken?: string) => void,
+  done: (taken?: string) => Promise<void>,
   onClose?: () => void,
 ): Promise<string | null | false> {
   const over = await shortOf(ym, categoryId, p);
@@ -104,12 +101,13 @@ async function checkAndSave(
       funds: over.short > over.locked ? await fundsToCut(ym) : [],
       adding,
       onYes: (took) =>
-        takeLocked(ym, took.locked)
-          .then(() => saveCategoryPayment(ym, categoryId, p))
-          .then(() => {
-            done(tookText(took, over.currency));
-            onClose?.();
-          })
+        // with a day its item is counted from its charges: 🔒 taken first; without — as any item of the plan
+        (p.due ? takeLocked(ym, took.locked) : Promise.resolve())
+          .then(() =>
+            saveCategoryPayment(ym, categoryId, p, p.due ? false : took.funds > 0 || took.over > 0 ? 'all' : true),
+          )
+          .then(() => done(tookText(took, over.currency)))
+          .then(() => onClose?.())
           .catch(toastFailure('save category payment from savings', SAVE_FAILED)),
     });
     return false;
@@ -120,6 +118,6 @@ async function checkAndSave(
     if (!(e instanceof OverBudgetError)) throw e;
     return `Больше бюджета месяца: можно запланировать до ${free ? formatWithCurrency(free.minor, free.currency) : '0'}`;
   }
-  done();
+  await done();
   return null;
 }

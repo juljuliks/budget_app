@@ -153,6 +153,7 @@ test('a fund: put aside against spent by month, the pace to its date, the months
     since_ym: '2026-04',
     closed_ym: null,
     released_minor: null,
+    period: null,
   };
   const m = (ym: string, contribution: number, spent = 0, shortage = 0): FundMonth => ({
     ym,

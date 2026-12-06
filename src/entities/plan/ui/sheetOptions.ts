@@ -6,7 +6,7 @@ import { daysInMonth } from '@/shared/lib/dateRange';
 import { formatWithCurrency } from '@/shared/lib/money';
 import { PER_PERIOD, SPENDING_PATTERN } from '@/shared/lib/strings';
 
-/** What a plan item is, by its category's kind (set on the category's page, «В плане»). */
+/** What a plan item is (in the plan's sheet: «В плане», under «Каждый месяц» / «Не повторять»; a fund — on its category's page). */
 export const KIND_NAMES: Record<PlanKind, string> = {
   limit: 'Траты с лимитом',
   subs: 'Регулярный платёж',
@@ -18,13 +18,8 @@ export const KIND_NAMES: Record<PlanKind, string> = {
 export const itemKindOf = (k: CategoryPlanKind | null): PlanKind =>
   k === 'limit' ? 'limit' : k === 'regular' ? 'subs' : 'fixed';
 
-/** A regular payment in the plan: its amount is its category's. */
-/** A regular payment rarer than monthly in the plan: its amount is its category's (asked ahead, it may be saved up for). */
-export const REGULAR_HINT = 'Сумма и дата списания — на странице категории, меняются во всех месяцах с этого.';
-
-/** A regular payment every day, week or month in the plan: the amount here, how often — its category's. */
-export const SCHEDULE_HINT =
-  'Как часто, дата списания и окончания — на странице категории. Сумма переходит в следующие месяцы.';
+/** A past month's regular payment rarer than monthly (one from before such became funds): its amount is its own. */
+export const REGULAR_HINT = 'Платёж реже раза в месяц: сумма и дата списания — его, не плана месяца.';
 
 /** "каждый день", "пн, чт", "каждый месяц" — how often a regular payment is, without its amount. */
 export function everyText(every: 'day' | 'week' | 'month', weekdays: number): string {

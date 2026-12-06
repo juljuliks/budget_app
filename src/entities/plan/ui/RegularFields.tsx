@@ -2,16 +2,15 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import type { Currency } from '@/db/fx';
-import { timesInMonth } from '@/db/plans';
-import { MONTHS_PREP, WEEKDAYS } from '@/shared/lib/dates';
-import { plural } from '@/shared/lib/format';
+import { WEEKDAYS } from '@/shared/lib/dates';
 import Chip from '@/shared/ui/Chip';
 import { formStyles } from '@/shared/theme/formStyles';
 import CategoryPaymentFields, { CategoryPaymentForm } from './CategoryPaymentFields';
 import { RepeatForm, UntilField } from './UntilField';
+import MonthDays from './MonthDays';
 import { space } from '@/shared/theme/tokens';
 
-/** How often: within the month (every day, on weekdays) or every month and rarer (`period` months). */
+/** How often: within the month (every day, on weekdays) or every month (`period` 1; rarer — a fund now, kept as it was). */
 export type RegularEvery = 'day' | 'week' | 'month';
 export type RegularForm = RepeatForm & {
   every: RegularEvery;
@@ -21,13 +20,10 @@ export type RegularForm = RepeatForm & {
   /** within the month: the days marked in this month's calendar (bit d − 1 for day d); null — by the schedule */
   days?: number | null;
 };
-const EVERY: Array<[RegularEvery, number, string]> = [
-  ['day', 0, 'Каждый день'],
-  ['week', 0, 'Каждую неделю'],
-  ['month', 1, 'Каждый месяц'],
-  ['month', 3, 'Раз в 3 месяца'],
-  ['month', 6, 'Раз в полгода'],
-  ['month', 12, 'Раз в год'],
+const EVERY: Array<[RegularEvery, string]> = [
+  ['day', 'Каждый день'],
+  ['week', 'Каждую неделю'],
+  ['month', 'Каждый месяц'],
 ];
 // Monday first: bit i is WEEKDAYS[(i + 1) % 7]
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -38,34 +34,38 @@ type Props = {
   form: UseFormReturn<RegularForm & { value: string; currency: Currency }>;
 };
 
+/** Rarer than monthly: a fund that repeats, on the category's page. */
+const RARER_HINT = 'Реже раза в месяц — копилка с «Повторять» на странице категории.';
+
 /**
- * «Настроить» of "Регулярный платёж" on its category's page: how often — within the month (the weekdays, the times, its
- * end; carried over each month) or monthly and rarer (the next charge, its end). The amount every day, week or month is
- * the plan's (RegularPlanFields); rarer — asked here. Only the plan: nothing is matched with operations.
+ * "Регулярный платёж" in the plan's sheet: «Как часто» — every day or week (the weekdays, the times — MonthDays — and its
+ * end, carried over each month) or every month (the charge's day and its end — CategoryPaymentFields); saved to its
+ * category. The amount is the plan's (above). Only the plan: nothing is matched with operations.
  */
 export default function RegularFields({ ym, categoryId, form }: Props) {
-  const [every, period, weekdays, until] = useWatch({
-    control: form.control,
-    name: ['every', 'period', 'weekdays', 'until'],
-  });
-  const times = every === 'month' ? 0 : timesInMonth(ym, every, weekdays, until);
-  const pickEvery = (e: RegularEvery, p: number) => {
+  const [every, period] = useWatch({ control: form.control, name: ['every', 'period'] });
+  // another schedule: the days marked in the month's calendar go
+  const unmark = () => form.setValue('days', null);
+  const pickEvery = (e: RegularEvery) => {
     form.setValue('every', e, { shouldDirty: true });
-    if (p) form.setValue('period', p, { shouldDirty: true });
+    // monthly: a payment rarer than that (made before such became funds) too
+    if (e === 'month') form.setValue('period', 1, { shouldDirty: true });
+    unmark();
   };
   return (
     <View>
       <Text style={formStyles.label}>Как часто</Text>
       <View style={styles.chips}>
-        {EVERY.map(([e, p, label]) => (
+        {EVERY.map(([e, label]) => (
           <Chip
-            key={label}
+            key={e}
             label={label}
-            selected={every === e && (e !== 'month' || period === p)}
-            onPress={() => pickEvery(e, p)}
+            selected={every === e && (e !== 'month' || period === 1)}
+            onPress={() => pickEvery(e)}
           />
         ))}
       </View>
+      <Text style={formStyles.hint}>{RARER_HINT}</Text>
       {every === 'week' ? (
         <Controller
           control={form.control}
@@ -78,7 +78,10 @@ export default function RegularFields({ ym, categoryId, form }: Props) {
                   label={WEEKDAYS[(i + 1) % 7]}
                   compact
                   selected={(field.value & (1 << i)) !== 0}
-                  onPress={() => field.onChange(field.value ^ (1 << i))}
+                  onPress={() => {
+                    field.onChange(field.value ^ (1 << i));
+                    unmark();
+                  }}
                 />
               ))}
             </View>
@@ -87,11 +90,7 @@ export default function RegularFields({ ym, categoryId, form }: Props) {
       ) : null}
       {every !== 'month' ? (
         <>
-          <Text style={formStyles.hint}>
-            {times
-              ? `${times} ${plural(times, ['раз', 'раза', 'раз'])} в ${MONTHS_PREP[Number(ym.slice(5)) - 1]}`
-              : 'Выберите дни недели'}
-          </Text>
+          <MonthDays ym={ym} form={form} />
           {/* always carried over: its end — the times in this month are counted up to it too */}
           <UntilField ym={ym} form={form as unknown as UseFormReturn<RepeatForm>} />
           <Text style={formStyles.hint}>Повторяется каждый месяц, пока не задана дата окончания.</Text>
@@ -102,6 +101,7 @@ export default function RegularFields({ ym, categoryId, form }: Props) {
           ym={ym}
           categoryId={categoryId}
           form={form as unknown as UseFormReturn<CategoryPaymentForm>}
+          planAmount
         />
       ) : null}
     </View>

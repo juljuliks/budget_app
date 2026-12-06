@@ -1,11 +1,14 @@
 // The plan's writes from its sheets: each one tells the screens (the stats, the reports) the data changed.
 import {
   addUnplannedCover,
+  categoryPlanKind,
+  CategoryPlanKind,
   coverFromLimit,
   RegularItem,
   refreshFundItems,
   setItemDue,
   setPlanAmount,
+  setCategoryPlanKind,
   setRegularItem,
   setUndatedAhead,
 } from '@/db/plans';
@@ -34,6 +37,16 @@ export async function savePlanAmount(
   // past 🔒: the funds' contributions fitted to what is left (the farthest cut first)
   if (takeLocked === 'all') await refreshFundItems(ym);
   if (due !== undefined) await setItemDue(ym, categoryId, due);
+  emitTransactionsChanged();
+}
+
+/**
+ * «Каждый месяц» / «Не повторять» of an item saved: its category's kind from its month on (`kind`), if it isn't that yet
+ * («Не выбрано» never set is the same as a one-off payment's).
+ */
+export async function keepItemRepeat(ym: string, categoryId: number, kind: CategoryPlanKind) {
+  if (((await categoryPlanKind(categoryId)) ?? 'oneoff') === kind) return;
+  await setCategoryPlanKind(categoryId, kind, ym);
   emitTransactionsChanged();
 }
 
@@ -84,11 +97,13 @@ export async function saveCategoryPayment(
     until: string | null;
     saving?: SavingChoice | null;
   },
+  takeLocked: boolean | 'all' = false,
 ) {
   // without a day: the amount by hand in the plan, each month (carried over with it); past the budget — OverBudgetError
-  // before anything else is changed
+  // before anything else is changed (asked: from 🔒, past it — all of it, the funds fitted anew)
   if (!p.due) {
-    await setPlanAmount(ym, categoryId, p.amount_minor, 'fixed', p.currency);
+    await setPlanAmount(ym, categoryId, p.amount_minor, 'fixed', p.currency, undefined, takeLocked);
+    if (takeLocked === 'all') await refreshFundItems(ym);
     // the coming months' items counted from its charges (it had a day): by hand too, or they'd count none
     await setUndatedAhead(ym, categoryId, p.amount_minor, p.currency);
   }

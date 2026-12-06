@@ -92,19 +92,28 @@ test("added to a month: the item as the category's kind says", async () => {
   expect((await listPlan(M1)).find((i) => i.category_id === id)).toMatchObject({ kind: 'fixed' });
 });
 
-test('changed: this month and the coming ones planned become it — a one-off is gone from the later ones, a limit back in them', async () => {
+test("changed: «Не выбрано» — this month's stays, gone from the later ones; a limit — back in them", async () => {
   const id = await createCategory('Одежда', '👕');
   await setPlanAmount(M1, id, 20000, 'limit');
   await listPlan(M3);
   const of = async (ym: string) => (await listPlan(ym)).find((i) => i.category_id === id);
   expect(await of(M2)).toMatchObject({ kind: 'limit', limit_minor: 20000 });
+  // «Не выбрано»: this month's stays as it is (a limit of that month), gone from the later ones
   await setCategoryPlanKind(id, 'oneoff', M1);
-  expect(await of(M1)).toMatchObject({ kind: 'fixed', limit_minor: 20000 });
+  expect(await of(M1)).toMatchObject({ kind: 'limit', limit_minor: 20000 });
   expect(await of(M2)).toBeUndefined();
   expect(await of(M3)).toBeUndefined();
   await setCategoryPlanKind(id, 'limit', M1);
   expect(await of(M1)).toMatchObject({ kind: 'limit' });
   expect(await of(M3)).toMatchObject({ kind: 'limit', limit_minor: 20000 });
+});
+
+test("«Не выбрано» with a limit in a month: that month's only — the kind stays, not carried", async () => {
+  const id = await createCategory('Ремонт', '🔨');
+  await setCategoryPlanKind(id, 'oneoff', M1);
+  await setPlanAmount(M1, id, 200000, 'limit');
+  expect(await categoryPlanKind(id)).toBe('oneoff');
+  expect((await listPlan(M2)).find((i) => i.category_id === id)).toBeUndefined();
 });
 
 test('a regular payment or a fund: "Импульсивные покупки" off', async () => {

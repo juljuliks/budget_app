@@ -17,7 +17,7 @@ const fund = async () =>
 async function fillFund(target: string, start = '') {
   await openMenu('Категории');
   await tap('👕 Одежда');
-  await screen.findByText(/^Копить на нечастую трату/);
+  await screen.findByText(/^Отпуск, техника, страховка раз в год/);
   await tap('Копилка');
   await tap('Настроить');
   expect(await screen.findByText('Выберите дату — посчитаем взнос в месяц')).toBeTruthy();
@@ -54,12 +54,35 @@ describe('6.5 funds', () => {
     const t = texts();
     const i = t.lastIndexOf('👕 Одежда');
     expect(t[i + 1]).toBe('300 / 300 ₾ · 100%');
-    // the plan's sheet picks no kind: it is the category's (none set — a one-off payment)
+    // the plan's sheet: the kind as the category's (none set — a one-off payment); a fund — not picked there
     await tap('Добавить в план');
     await tap('Добавить в план: 🚕 Такси');
-    expect(await screen.findByText('Изменить в категории ›')).toBeTruthy();
-    expect(screen.getByText('Разовый платёж')).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: /Копилка/ })).toBeNull();
+    expect(await screen.findByText('В плане')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Разовый платёж/, checked: true })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /^Копилка/ })).toBeNull();
+  });
+
+  test('6.5.1a «Повторять»: a payment rarer than monthly — saved up for anew for each charge', async () => {
+    await openApp(planned);
+    await fillFund('1200');
+    expect(screen.getByRole('button', { name: 'Один раз', selected: true })).toBeTruthy();
+    await tap('Раз в год');
+    expect(
+      await screen.findByText('Следующие — раз в год от этой даты: копится заново к каждому списанию.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Сумма платежа')).toBeTruthy();
+    expect(screen.getAllByText('Дата списания').length).toBeGreaterThan(0);
+    await tap('Сохранить копилку');
+    expect(await screen.findByText('Копилка «👕 Одежда» сохранена')).toBeTruthy();
+    expect(await screen.findByText(`1 200${N}₾ · раз в год · 31 января 2027`)).toBeTruthy();
+    expect(
+      await (
+        await getDb()
+      ).get("SELECT f.period FROM funds f JOIN categories c ON c.id = f.category_id WHERE c.name = 'Одежда'"),
+    ).toEqual({ period: 12 });
+    // its sheet again: as saved
+    await tap('Изменить ›');
+    expect(await screen.findByRole('button', { name: 'Раз в год', selected: true })).toBeTruthy();
   });
 
   test('its page with the fund: no «Импульсивные покупки» at all', async () => {

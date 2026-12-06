@@ -5,7 +5,7 @@
 import { getDb } from '../index';
 import type { Db, SqlParam } from '../types';
 import type { Currency } from '../fx';
-import { asCurrency } from './months';
+import { asCurrency, currentYm } from './months';
 import { setPlanAmount } from './items';
 import { timesInMonth } from './regularTimes';
 import { followItem, itemShape } from './carry';
@@ -45,6 +45,12 @@ export async function setRegularItem(
 ): Promise<void> {
   const db = await getDb();
   const before = await itemShape(ym, categoryId, db);
+  // every month as a regular payment (the writes below don't make it «Не выбрано» on the way)
+  if (ym >= currentYm())
+    await db.run(
+      "UPDATE categories SET plan_kind = 'regular' WHERE id = ? AND system IS NULL AND coalesce(plan_kind, '') != 'fund'",
+      [categoryId],
+    );
   const was = await db.get<{ every: string | null; weekdays: number | null; days: number | null }>(
     'SELECT every, weekdays, days FROM plan_items WHERE ym = ? AND category_id = ?',
     [ym, categoryId],

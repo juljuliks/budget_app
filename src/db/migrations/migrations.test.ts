@@ -723,4 +723,54 @@ describe('migrations', () => {
       { ym: '2027-01', l: 50000, t: 20000 },
     ]);
   });
+  test("migration 77: a category's own payment rarer than monthly — a fund that repeats, with what its saving started with; monthly ones, merchants' and a category once a fund — kept", async () => {
+    jest.useFakeTimers({ now: new Date('2026-10-15T12:00:00'), advanceTimers: true });
+    const db = openDatabase(':memory:');
+    await migrate(db, MIGRATIONS.slice(0, 76));
+    await db.run(`INSERT INTO categories (id, name, plan_kind, recurring, impulse) VALUES
+      (90, 'Страховка', 'regular', 1, 1), (91, 'Аренда', 'regular', 1, 0), (92, 'Подписки', NULL, 1, 0), (93, 'Отпуск', 'regular', 1, 0), (94, 'Техосмотр', 'regular', 1, 0)`);
+    await db.run(`INSERT INTO recurring_payments (id, category_id, merchant_key, name, amount_minor, currency, period_months, due, since_ym, created_at) VALUES
+      (1, 90, NULL, 'Страховка', 120000, 'GEL', 12, '2026-03-03', '2026-03', 0),
+      (2, 91, NULL, 'Аренда', 80000, 'GEL', 1, NULL, '2026-03', 0),
+      (3, 92, 'ICLOUD', 'iCloud', 3000, 'GEL', 12, '2026-05-01', '2026-03', 0),
+      (4, 93, NULL, 'Отпуск', 50000, 'GEL', 6, '2026-08-01', '2026-03', 0),
+      (5, 94, NULL, 'Техосмотр', 9000, 'GEL', 3, '2026-11-20', '2026-03', 0),
+      (6, 94, 'GARAGE', 'Garage', 2000, 'GEL', 1, '2026-10-05', '2026-03', 0)`);
+    await db.run(
+      "INSERT INTO payment_savings (id, payment_id, since_ym, start_minor, created_at) VALUES (7, 1, '2026-03', 20000, 0)",
+    );
+    await db.run("INSERT INTO payment_contributions (saving_id, ym, minor) VALUES (7, '2026-09', 10000)");
+    await db.run(`INSERT INTO funds (category_id, target_minor, currency, due, start_minor, since_ym, closed_ym, released_minor)
+      VALUES (93, 100000, 'GEL', '2026-05-01', 0, '2026-01', '2026-04', 30000)`);
+    await db.run(`INSERT INTO plan_items (ym, category_id, limit_minor, kind, currency) VALUES
+      ('2026-09', 90, 0, 'subs', 'GEL'), ('2026-10', 90, 0, 'subs', 'GEL')`);
+    await migrate(db);
+    jest.useRealTimers();
+    expect(
+      await db.all('SELECT category_id, target_minor, due, start_minor, since_ym, period FROM funds ORDER BY 1'),
+    ).toEqual([
+      { category_id: 90, target_minor: 120000, due: '2026-03-03', start_minor: 20000, since_ym: '2026-10', period: 12 },
+      { category_id: 93, target_minor: 100000, due: '2026-05-01', start_minor: 0, since_ym: '2026-01', period: null },
+      // nothing saved for it: none to start with
+      { category_id: 94, target_minor: 9000, due: '2026-11-20', start_minor: 0, since_ym: '2026-10', period: 3 },
+    ]);
+    expect(await db.all('SELECT id FROM recurring_payments ORDER BY id')).toEqual([
+      { id: 2 },
+      { id: 3 },
+      { id: 4 },
+      { id: 6 },
+    ]);
+    // its subscription stays: the repeating payments on
+    expect(await db.get('SELECT plan_kind, recurring FROM categories WHERE id = 94')).toEqual({
+      plan_kind: 'fund',
+      recurring: 1,
+    });
+    expect(await db.all('SELECT id FROM payment_savings')).toEqual([]);
+    expect(await db.get('SELECT plan_kind, recurring, impulse FROM categories WHERE id = 90')).toEqual({
+      plan_kind: 'fund',
+      recurring: 0,
+      impulse: 0,
+    });
+    expect(await db.all('SELECT ym FROM plan_items WHERE category_id = 90')).toEqual([{ ym: '2026-09' }]);
+  });
 });

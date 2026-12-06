@@ -362,14 +362,14 @@ test("6.2.3 «🔒 Отложить сразу» not set: a warning in the budge
   ).toBeTruthy();
 });
 
-/** From an item's sheet in the plan to its category's page: «В плане» — «Регулярный платёж», «Настроить». */
-async function regularSetup(label: string) {
+/** An item's sheet in the plan: «Регулярный платёж» «Каждую неделю» on Mondays and Thursdays, `amount` each time (it was `was`). */
+async function weekly(label: string, was: string, amount: string) {
   await openPlanOf(label);
-  await tap('Изменить в категории ›');
-  await screen.findByText(/^Обеды, аренда, страховка/);
-  await tap('Регулярный платёж');
-  await tap('Настроить');
-  await screen.findByText('Как часто');
+  await tap(await screen.findByRole('radio', { name: /^Регулярный платёж/ }));
+  await tap('Каждую неделю');
+  await tap('пн');
+  await tap('чт');
+  await fireEvent.changeText(screen.getByDisplayValue(was), amount);
 }
 
 describe('6.3 the categories in the plan', () => {
@@ -408,78 +408,106 @@ describe('6.3 the categories in the plan', () => {
     expect(screen.queryByText('Регулярные платежи')).toBeNull();
   });
 
-  test("the sheet: what the item is (its category's kind), «Изменить в категории ›» — its page; no kind to pick, nothing repeated by hand", async () => {
+  test('6.3.6 the sheet: «В плане» — the kind picked there, saved to its category; a regular payment — «Как часто»', async () => {
     await openPlanOf('👕 Одежда');
-    expect(await screen.findByText('Траты с лимитом')).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: /Разовый платёж/ })).toBeNull();
-    expect(screen.queryByText('Повторять каждый месяц')).toBeNull();
-    await tap('Изменить в категории ›');
-    expect(await screen.findByText(/^Еда, кафе, одежда/)).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /Траты с лимитом/, checked: true })).toBeTruthy();
+    expect(await screen.findByText('В плане')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Траты с лимитом/, checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Разовый платёж/ })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /^Копилка/ })).toBeNull();
+    expect(screen.queryByText('Как часто')).toBeNull();
+    // a regular payment within the month: how often here, the amount each time
+    await tap(screen.getByRole('radio', { name: /^Регулярный платёж/ }));
+    expect(await screen.findByText('Как часто')).toBeTruthy();
+    expect(screen.getByText('Реже раза в месяц — копилка с «Повторять» на странице категории.')).toBeTruthy();
+    await tap('Каждую неделю');
+    await tap('пн');
+    await tap('чт');
+    await fireEvent.changeText(screen.getByDisplayValue('400'), '20');
+    expect(await screen.findByText('9 раз в октябре — 180\u00a0₾')).toBeTruthy();
+    await tap('Сохранить');
+    expect((await screen.findAllByText('План «👕 Одежда» сохранён')).length).toBeGreaterThan(0);
+    const db = await getDb();
+    const kind = () => db.get("SELECT plan_kind AS k, impulse FROM categories WHERE name = 'Одежда'");
+    expect(await kind()).toMatchObject({ k: 'regular', impulse: 0 });
+    expect(await db.get('SELECT every, weekdays, unit_minor AS u FROM category_schedules')).toEqual({
+      every: 'week',
+      weekdays: 9,
+      u: 2000,
+    });
+    expect(await item('Одежда')).toMatchObject({ a: 18000, kind: 'fixed' });
+    // a limit again: no schedule
+    await openPlanOf('👕 Одежда');
+    await tap(await screen.findByRole('radio', { name: /^Траты с лимитом/ }));
+    await fireEvent.changeText(screen.getByDisplayValue('20'), '300');
+    await tap('Сохранить');
+    await waitFor(async () => expect(await kind()).toMatchObject({ k: 'limit' }));
+    expect(await db.get('SELECT count(*) AS n FROM category_schedules')).toEqual({ n: 0 });
+    expect(await item('Одежда')).toMatchObject({ a: 30000, kind: 'limit' });
   });
 
-  test("6.3.10 the kind on the category's page: a one-off payment saved at once — gone from the coming months; a regular payment — «Настроить»", async () => {
+  test("6.3.6 «Разовый платёж»: the category «Не выбрано», this month's only — gone from the next months", async () => {
     await openPlanOf('👕 Одежда');
-    await tap('Изменить в категории ›');
-    await screen.findByText('Сумма и «Как тратите» — в плане месяца; дальше переходят в следующие.');
-    await tap('Регулярный платёж');
+    await tap(await screen.findByRole('radio', { name: /^Разовый платёж/ }));
+    expect(await screen.findByText('Дата списания (необязательно)')).toBeTruthy();
+    await tap('Сохранить');
+    expect((await screen.findAllByText('План «👕 Одежда» сохранён')).length).toBeGreaterThan(0);
+    const db = await getDb();
+    const kind = () => db.get("SELECT plan_kind AS k FROM categories WHERE name = 'Одежда'");
+    await waitFor(async () => expect(await kind()).toEqual({ k: 'oneoff' }));
+    expect(await item('Одежда')).toMatchObject({ a: 40000, kind: 'fixed' });
+    expect(await item('Одежда', '2026-11')).toBeUndefined();
+    // a limit again: carried again
+    await openPlanOf('👕 Одежда');
+    expect(await screen.findByRole('radio', { name: /^Разовый платёж/, checked: true })).toBeTruthy();
+    await tap(screen.getByRole('radio', { name: /^Траты с лимитом/ }));
+    await tap('Сохранить');
+    await waitFor(async () => expect(await kind()).toEqual({ k: 'limit' }));
+    expect(await item('Одежда')).toMatchObject({ a: 40000, kind: 'limit' });
+  });
+
+  test("6.3.10 the kind on the category's page: «Не выбрано» saved at once — gone from the coming months; «Каждый месяц» — the plan's sheet", async () => {
+    await openPlanOf('👕 Одежда');
+    await tap('Открыть: 👕 Одежда');
+    await screen.findByText('Переходит в следующие месяцы: лимит или платёж, сумма — как в плане месяца.');
+    expect(screen.getByText('Траты с лимитом')).toBeTruthy();
+    await tap('Копилка');
     expect(await screen.findByText('Настроить')).toBeTruthy();
     expect(screen.queryByText('Импульсивные покупки')).toBeTruthy();
-    await tap('Разовый платёж');
+    await tap('Не выбрано');
     expect(await screen.findByText('В следующий месяц не переходит.')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('«👕 Одежда»: вид в плане сохранён')).toBeTruthy();
     const db = await getDb();
     expect(await db.get("SELECT plan_kind FROM categories WHERE name = 'Одежда'")).toEqual({ plan_kind: 'oneoff' });
-    expect(await item('Одежда')).toMatchObject({ kind: 'fixed' });
-    // the plan's sheet of this month at once, its amount as it was; "‹ Назад" — the page left, nothing changed
-    expect(await screen.findByText('‹ Назад')).toBeTruthy();
-    expect(screen.getByDisplayValue('400')).toBeTruthy();
-    await tap('‹ Назад');
-    await waitFor(() => expect(screen.queryByText('В следующий месяц не переходит.')).toBeNull());
-    expect(await screen.findAllByText('👕 Одежда')).toBeTruthy();
-    expect(await item('Одежда')).toMatchObject({ a: 40000 });
-    // a limit again: its amount there (400) — kept, no plan's sheet
-    await openPlanOf('👕 Одежда');
-    await tap('Изменить в категории ›');
-    await tap(await screen.findByText('Траты с лимитом'));
-    await tap('Сохранить');
-    expect(await screen.findByText('«👕 Одежда»: вид в плане сохранён')).toBeTruthy();
-    expect(screen.queryByText('‹ Назад')).toBeNull();
+    // this month's stays as it was, no sheet
     expect(await item('Одежда')).toMatchObject({ a: 40000, kind: 'limit' });
+    expect(screen.queryByText('‹ Назад')).toBeNull();
+    // every month again: its amount there (400) — kept as a limit, no plan's sheet
+    await tap('Каждый месяц');
+    await tap('Сохранить');
+    expect((await screen.findAllByText('«👕 Одежда»: вид в плане сохранён')).length).toBeGreaterThan(0);
+    await waitFor(async () =>
+      expect(await db.get("SELECT plan_kind FROM categories WHERE name = 'Одежда'")).toEqual({ plan_kind: 'limit' }),
+    );
+    expect(await item('Одежда')).toMatchObject({ a: 40000, kind: 'limit' });
+    // «Изменить» of it: the plan's sheet of this month, the page stays
+    await tap(await screen.findByText('Изменить ›'));
+    expect(await screen.findByRole('radio', { name: /^Траты с лимитом/, checked: true })).toBeTruthy();
+    await tap('Сохранить');
+    expect(
+      await screen.findByText('Переходит в следующие месяцы: лимит или платёж, сумма — как в плане месяца.'),
+    ).toBeTruthy();
   });
 
   test('a regular payment within the month: every week on Mondays and Thursdays — the times by the amount; carried over each month till its end', async () => {
-    await regularSetup('👕 Одежда');
-    // a category without "Подписки": how often, no operation to pick
+    await weekly('👕 Одежда', '400', '20');
+    // a category without "Подписки": no operation to pick
     expect(screen.queryByText('Выбрать операцию')).toBeNull();
-    // rarer than monthly: its amount asked here (ahead of its month); every day, week or month — in the plan
-    await tap('Раз в год');
-    expect(await screen.findByText('Сумма платежа')).toBeTruthy();
-    await tap('Каждую неделю');
-    expect(await screen.findByText('Выберите дни недели')).toBeTruthy();
-    // on its page: how often only — the amount is the plan's
-    expect(screen.queryByText('Сумма за раз')).toBeNull();
-    await tap('пн');
-    await tap('чт');
-    // October: 4 Mondays, 5 Thursdays
-    expect(await screen.findByText('9 раз в октябре')).toBeTruthy();
-    // no "Повторять каждый месяц": always carried over, its end ends it
-    expect(screen.getByText('Повторяется каждый месяц, пока не задана дата окончания.')).toBeTruthy();
-    expect(screen.queryByText('Повторять каждый месяц')).toBeNull();
-    expect(screen.getByText('Дата окончания (необязательно)')).toBeTruthy();
-    await tap('Сохранить');
-    // the plan's sheet at once: the amount each time, how often shown
-    expect(await screen.findByText('Сумма за раз')).toBeTruthy();
-    expect(screen.getByText('‹ Назад')).toBeTruthy();
-    expect(screen.getAllByText('пн, чт').length).toBeGreaterThan(0);
-    expect(
-      screen.getByText(
-        'Как часто, дата списания и окончания — на странице категории. Сумма переходит в следующие месяцы.',
-      ),
-    ).toBeTruthy();
-    await fireEvent.changeText(screen.getByPlaceholderText('0'), '20');
+    // October: 4 Mondays, 5 Thursdays; always carried over, its end ends it
     expect(await screen.findByText('9 раз в октябре — 180\u00a0₾')).toBeTruthy();
+    expect(screen.getByText('Повторяется каждый месяц, пока не задана дата окончания.')).toBeTruthy();
+    expect(screen.getByText('Дата окончания (необязательно)')).toBeTruthy();
+    expect(screen.getByText('Сумма за раз')).toBeTruthy();
     await tap('Сохранить');
     expect((await screen.findAllByText('План «👕 Одежда» сохранён')).length).toBeGreaterThan(0);
     expect(
@@ -489,11 +517,11 @@ describe('6.3 the categories in the plan', () => {
         "SELECT p.limit_minor AS a, p.kind, p.every, p.weekdays, p.unit_minor AS u FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = '2026-10' AND c.name = 'Одежда'",
       ),
     ).toEqual({ a: 18000, kind: 'fixed', every: 'week', weekdays: 9, u: 2000 });
-    // its sheet in the plan: the amount each time, how often — its category's
+    // its sheet in the plan: the amount each time, how often (its category's) — can be changed there too
     await openPlanOf('👕 Одежда');
     expect(await screen.findByText('Сумма за раз')).toBeTruthy();
     expect(screen.getByDisplayValue('20')).toBeTruthy();
-    expect(screen.queryByText('Каждую неделю')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Каждую неделю', selected: true })).toBeTruthy();
     // removed: asked — this month only, or for good: the payment off, gone from this month on; "Отменить" — back
     await tap('Удалить из плана');
     expect(
@@ -512,13 +540,7 @@ describe('6.3 the categories in the plan', () => {
   });
 
   test("«Отметить в календаре»: the month's days, the schedule's marked; a tap marks or unmarks one — this month's plan only", async () => {
-    await regularSetup('👕 Одежда');
-    await tap('Каждую неделю');
-    await tap('пн');
-    await tap('чт');
-    await tap('Сохранить');
-    expect(await screen.findByText('Сумма за раз')).toBeTruthy();
-    await fireEvent.changeText(screen.getByPlaceholderText('0'), '20');
+    await weekly('👕 Одежда', '400', '20');
     await tap('Отметить в календаре');
     // Monday the 5th marked, Saturday the 10th not
     const marked = (day: string) => screen.getByTestId(`mark-${day}`).props.accessibilityState.checked;
@@ -550,14 +572,7 @@ describe('6.3 the categories in the plan', () => {
 
   test('a regular payment within the month past what is free and 🔒: asked too — all of 🔒 taken, the plan over its budget', async () => {
     // 2 400 ₾ to plan, 2 160 planned (Одежда 400) — 240 free, 🔒 300; пн и чт × 120 = 1 080 ₾: 680 more, 440 short
-    await regularSetup('👕 Одежда');
-    await tap('Каждую неделю');
-    await tap('пн');
-    await tap('чт');
-    await tap('Сохранить');
-    // the amount in the plan's sheet that opens at once
-    expect(await screen.findByText('Сумма за раз')).toBeTruthy();
-    await fireEvent.changeText(screen.getByPlaceholderText('0'), '120');
+    await weekly('👕 Одежда', '400', '120');
     await tap('Сохранить');
     expect(
       await screen.findByText(
@@ -585,6 +600,23 @@ describe('6.3 the categories in the plan', () => {
     expect(
       await db.get("SELECT locked_minor AS l, locked_taken_minor AS t FROM plan_months WHERE ym = '2026-10'"),
     ).toEqual({ l: 30000, t: 0 });
+  });
+
+  test('a payment once a month past what is free and 🔒: asked — «Всё равно сохранить» takes all of 🔒', async () => {
+    // 240 ₾ free, 🔒 300; 1 000 instead of 400: 600 more — 360 short
+    await openPlanOf('👕 Одежда');
+    await tap(await screen.findByRole('radio', { name: /^Регулярный платёж/ }));
+    await fireEvent.changeText(screen.getByDisplayValue('400'), '1000');
+    await tap('Сохранить');
+    expect(await screen.findByText('Месяц уйдёт в минус')).toBeTruthy();
+    await tap('Всё равно сохранить');
+    expect(await screen.findByText(/^План «👕 Одежда» сохранён, из 🔒 вычтено 300/)).toBeTruthy();
+    const db = await getDb();
+    expect(await db.get("SELECT locked_minor FROM plan_months WHERE ym = '2026-10'")).toEqual({ locked_minor: 0 });
+    expect(await db.get('SELECT amount_minor, period_months FROM recurring_payments')).toEqual({
+      amount_minor: 100000,
+      period_months: 1,
+    });
   });
 
   test('a limit removed: asked — «Совсем»: gone; "Отменить" brings it back as it was', async () => {
@@ -781,7 +813,7 @@ test("6.3.2 added in the next month's plan: there only, a regular payment too (i
   await openNextMonth();
   await tap('Добавить в план');
   await tap('Добавить в план: 🚕 Такси');
-  expect(await screen.findByText('Регулярный платёж')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Каждый месяц', selected: true })).toBeTruthy();
   await fireEvent.changeText(await screen.findByPlaceholderText('0'), '100');
   await tap('Добавить в план');
   expect(await screen.findByText('«🚕 Такси» добавлена в план')).toBeTruthy();
@@ -875,6 +907,24 @@ describe('6.1.11 the next month', () => {
   });
 });
 
+test("6.3.10 «Каждый месяц» with no amount to keep: the plan's sheet of this month at once — saved, the page leaves", async () => {
+  await openApp(planned);
+  await openMenu('Категории');
+  await tap('🚕 Такси');
+  await tap(await screen.findByText('Каждый месяц'));
+  await tap('Сохранить');
+  expect(await screen.findByText('‹ Назад')).toBeTruthy();
+  expect(screen.getByRole('radio', { name: /^Траты с лимитом/, checked: true })).toBeTruthy();
+  await fireEvent.changeText(screen.getByPlaceholderText('0'), '150');
+  await tap('Сохранить');
+  expect((await screen.findAllByText('План «🚕 Такси» сохранён')).length).toBeGreaterThan(0);
+  await waitFor(() => expect(screen.queryByText('‹ Назад')).toBeNull());
+  expect(await item('Такси')).toMatchObject({ a: 15000, kind: 'limit' });
+  expect(await (await getDb()).get("SELECT plan_kind FROM categories WHERE name = 'Такси'")).toEqual({
+    plan_kind: 'limit',
+  });
+});
+
 test("6.3.10 a limit given to a category planned last month only: last month's amount in this one, no plan's sheet", async () => {
   await openApp(async () => {
     await planned();
@@ -887,7 +937,7 @@ test("6.3.10 a limit given to a category planned last month only: last month's a
   });
   await openMenu('Категории');
   await tap('🚕 Такси');
-  await tap(await screen.findByText('Траты с лимитом'));
+  await tap(await screen.findByText('Каждый месяц'));
   await tap('Сохранить');
   expect(await screen.findByText('«🚕 Такси»: вид в плане сохранён')).toBeTruthy();
   expect(screen.queryByText('‹ Назад')).toBeNull();

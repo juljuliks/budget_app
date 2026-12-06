@@ -1,28 +1,25 @@
 import React from 'react';
 import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import { Currency } from '@/db/fx';
-import { Every, NormPeriod, PlanKind } from '@/db/plans';
-import { StyleSheet, Text } from 'react-native';
-import { colors } from '@/shared/theme/theme';
+import { currentYm, Every, NormPeriod, PlanKind } from '@/db/plans';
+import { Text } from 'react-native';
 
 import { formStyles } from '@/shared/theme/formStyles';
 import CurrencyButton from '@/shared/ui/CurrencyButton';
-import { formatWithCurrency, parseAmountOrZero, toInputValue } from '@/shared/lib/money';
+import { parseAmountOrZero } from '@/shared/lib/money';
 import TextInputModal from '@/shared/ui/TextInputModal';
 import { useLoadedForm } from '@/shared/ui/form';
 
 import { openCategory } from '@/shared/navigation/navigation';
 import { goSubscriptions, sheetMode } from './planSheetMode';
 
-import RegularFields from './RegularFields';
-import RegularPlanFields from './RegularPlanFields';
-import KindPlate from './KindPlate';
+import RegularPart from './RegularPart';
+import KindPicker from './KindPicker';
 import { DueForm, OneOffDueField } from './OneOffDueField';
-import { BY_HAND_HINT, COUNTED_HINT, PICK_HINT, REGULAR_HINT, RESUME_HINT } from './sheetOptions';
+import { BY_HAND_HINT, COUNTED_HINT, PICK_HINT, RESUME_HINT } from './sheetOptions';
 import { submitPlanSheet } from './submitPlanSheet';
 import { type PlanSheetForm, usePlanSheetData } from './usePlanSheetData';
 import { LimitNorm, planFormDefaults, PlanSheetHint } from './PlanSheetParts';
-import { font, weight } from '@/shared/theme/tokens';
 
 export type PlanAmountTarget = {
   category_id: number;
@@ -70,11 +67,6 @@ type Props = {
   adding?: { onBack: () => void };
   /** before going to the operations ("Выбрать операцию"): closes this sheet and the ones under it (by default — this one) */
   onLeave?: () => void;
-  /**
-   * «Настроить» of a regular payment from its category's page: only the payment (its amount, how often, its end) —
-   * no kind to pick, nothing of the plan (what is free, spent, last month's)
-   */
-  setup?: boolean;
   /** opened from its category's page once its kind is saved: "‹ Назад" over the facts leaves for the categories */
   onBack?: () => void;
 };
@@ -93,46 +85,45 @@ export default function PlanAmountModal({
   onDelete,
   adding,
   onLeave,
-  setup,
   onBack,
 }: Props) {
   // the saved item; a category not in the plan yet starts as a day-to-day limit in the screen's currency
   const form = useLoadedForm<PlanSheetForm>(target ? planFormDefaults(target) : null, target !== null);
-  const [kind, every, period] = useWatch({ control: form.control, name: ['kind', 'every', 'period'] });
+  const [kind, every] = useWatch({ control: form.control, name: ['kind', 'every'] });
   const s = sheetMode(target, kind, every);
-  const d = usePlanSheetData(ym, target, form, shown, setup);
-  // a regular payment rarer than monthly in the plan: its amount is its category's (asked ahead), shown only; every day,
-  // week or month — the amount here, how often is its category's
+  const d = usePlanSheetData(ym, target, form, shown);
+  // what it is and how often are picked here (saved to its category), but not in a past month's plan
+  const editable = ym >= currentYm();
+  // a past month: a regular payment rarer than monthly — its amount is its category's, shown only
   const fixedRegular =
-    !setup && d.inPlan && kind === 'subs' && !!target && !target.by_merchant && !target.every && (d.ownPeriod ?? 1) > 1;
-  // «Настроить» of a regular payment: only rarer than monthly asks its amount (the others' is the plan's)
-  const amountHere = !setup || (every === 'month' && period !== 1);
+    !editable &&
+    d.inPlan &&
+    kind === 'subs' &&
+    !!target &&
+    !target.by_merchant &&
+    !target.every &&
+    (d.ownPeriod ?? 1) > 1;
 
   async function save(text: string): Promise<string | null | false> {
     if (!target) return null;
     if (s.pick) return goSubscriptions(target, d.hasSubs, onLeave ?? onClose, onSaved);
     if (s.counted || fixedRegular) return null;
     // 0 typed for an item in the plan: out of it, as «Удалить из плана» (a repeating one asks which months)
-    if (onDelete && !setup && amountHere && text.trim() && parseAmountOrZero(text) === 0) {
+    if (onDelete && text.trim() && parseAmountOrZero(text) === 0) {
       onClose();
       onDelete();
       return null;
     }
-    // «Настроить» without the amount: the one it had (a month's: this month's item, else the latest month's)
-    const amount = amountHere
-      ? text
-      : toInputValue(every === 'month' ? target.limit_minor || d.lastAmount : (target.unit_minor ?? 0));
     return submitPlanSheet({
       ym,
       target,
-      text: amount,
+      text,
       v: form.getValues(),
       adding: !!adding,
       locked: d.locked,
       free: d.free,
       onSaved,
       onClose,
-      noAmount: !amountHere,
     });
   }
 
@@ -147,14 +138,14 @@ export default function PlanAmountModal({
   return (
     <TextInputModal
       visible={target !== null}
-      title={setup ? 'Регулярный платёж' : adding ? 'Добавить в план' : (target?.label ?? '')}
+      title={adding ? 'Добавить в план' : (target?.label ?? '')}
       // the category's name a link to its page (the sheet closes: a page goes under the sheets)
-      onTitlePress={!adding && !setup && target ? toPage(onClose) : undefined}
+      onTitlePress={!adding && target ? toPage(onClose) : undefined}
       submitLabel={s.pick && !d.hasSubs ? 'Выбрать мерчанта' : adding ? 'Добавить в план' : undefined}
-      noInput={s.pick || s.counted || fixedRegular || !amountHere}
-      // «Настроить» and the sheet right after the kind is saved: saved as it is too
-      alwaysSubmit={s.pick || setup || !!onBack}
-      hint={setup ? null : hint}
+      noInput={s.pick || s.counted || fixedRegular}
+      // the sheet right after the kind is saved: saved as it is too
+      alwaysSubmit={s.pick || !!onBack}
+      hint={hint}
       form={form}
       placeholder="0"
       keyboardType="decimal-pad"
@@ -181,33 +172,22 @@ export default function PlanAmountModal({
           render={({ field }) => <CurrencyButton value={field.value} onChange={field.onChange} />}
         />
       }
-      label={fixedRegular || !amountHere ? undefined : s.regular ? 'Сумма за раз' : s.own ? 'Сумма платежа' : undefined}
+      label={fixedRegular ? undefined : s.regular ? 'Сумма за раз' : s.own ? 'Сумма платежа' : undefined}
       // what it is (its category's kind) first: the field under it is a month's amount
       above={
-        setup || !target || target.by_merchant ? undefined : (
-          <KindPlate kind={kind} onOpen={toPage(onLeave ?? onClose)} />
+        !target || target.by_merchant ? undefined : (
+          <KindPicker
+            kind={kind}
+            onPick={editable ? (k) => form.setValue('kind', k, { shouldDirty: true }) : undefined}
+          />
         )
       }
     >
       {kind === 'limit' ? <LimitNorm form={form} ym={ym} /> : null}
-      {fixedRegular && target ? (
-        <>
-          <Text style={styles.amount}>{`В плане — ${formatWithCurrency(target.limit_minor, target.currency)}`}</Text>
-          <Text style={formStyles.hint}>{REGULAR_HINT}</Text>
-        </>
+      {kind === 'subs' && target && !target.by_merchant ? (
+        <RegularPart ym={ym} target={target} form={form} editable={editable} fixed={fixedRegular} />
       ) : null}
-      {kind === 'subs' && target && !target.by_merchant && !fixedRegular ? (
-        setup ? (
-          <RegularFields
-            ym={ym}
-            categoryId={target.category_id}
-            form={form as unknown as Parameters<typeof RegularFields>[0]['form']}
-          />
-        ) : (
-          <RegularPlanFields ym={ym} form={form as unknown as Parameters<typeof RegularPlanFields>[0]['form']} />
-        )
-      ) : null}
-      {kind === 'fixed' && target && !setup && !target.by_merchant ? (
+      {kind === 'fixed' && target && !target.by_merchant ? (
         <OneOffDueField ym={ym} form={form as unknown as UseFormReturn<DueForm>} />
       ) : null}
       {kind === 'subs' && target?.by_merchant ? (
@@ -218,7 +198,3 @@ export default function PlanAmountModal({
     </TextInputModal>
   );
 }
-
-const styles = StyleSheet.create({
-  amount: { fontSize: font.title, fontWeight: weight.semibold, color: colors.text },
-});

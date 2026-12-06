@@ -5,6 +5,8 @@ import {
   answerFund,
   contributionOf,
   deleteFund,
+  dueIn,
+  fundContribution,
   fundLedger,
   getFund,
   listPlan,
@@ -39,6 +41,38 @@ test('the contribution: what is left over the months left with the due one, roun
   expect(contributionOf(HOLIDAY, '2026-11', 0)).toBe(33400); // 3 000 / 9 = 333.33 → 334
   expect(contributionOf(HOLIDAY, '2027-08', 0)).toBe(0);
   expect(contributionOf(HOLIDAY, '2026-12', 400000)).toBe(0);
+});
+
+test('one that repeats: saves for each charge in turn — its date moves on by the period once its month is over', async () => {
+  const yearly = { target_minor: 120000, due: '2026-03-03', period: 12 };
+  expect(dueIn(yearly, '2026-03')).toBe('2026-03-03');
+  expect(dueIn(yearly, '2026-04')).toBe('2027-03-03');
+  expect(dueIn({ due: '2026-08-31', period: 6 }, '2027-01')).toBe('2027-02-28');
+  // April 2026 – March 2027: 12 months for the next one
+  expect(contributionOf(yearly, '2026-04', 0)).toBe(10000);
+  expect(contributionOf(yearly, '2027-03', 110000)).toBe(10000);
+  // its month over: the next charge's year
+  expect(contributionOf(yearly, '2027-04', 0)).toBe(10000);
+  const id = await createCategory('Страховка', '🛡');
+  await setPlanBudget('2026-10', 500000, 'GEL');
+  await setFund('2026-10', id, { ...HOLIDAY, target_minor: 120000, due: '2026-03-03', period: 12 });
+  expect(await getFund(id)).toMatchObject({ due: '2027-03-03', period: 12 });
+  // October 2026 – March 2027: 6 months
+  expect((await listPlan('2026-10')).find((i) => i.category_id === id)).toMatchObject({ limit_minor: 20000 });
+});
+
+test("the form's contribution before saving: a new fund from «Уже отложено»; one made earlier from what it has; a repeating one to its next charge", async () => {
+  const id = await createCategory('Отпуск', '🏖');
+  // October – July: 10 months
+  expect(await fundContribution('2026-10', id, { ...HOLIDAY, start_minor: 100000 })).toBe(20000);
+  await setFund('2026-10', id, HOLIDAY);
+  // November: from what it has at October's end, over 9 months
+  const saved = (await fundLedger((await getFund(id))!, '2026-10', '2026-11')).balance;
+  expect(await fundContribution('2026-11', id, HOLIDAY, '2026-11')).toBe(contributionOf(HOLIDAY, '2026-11', saved));
+  // yearly from 3 March 2026: the next one in March 2027, 6 months from October
+  expect(
+    await fundContribution('2026-10', id, { ...HOLIDAY, target_minor: 120000, due: '2026-03-03', period: 12 }),
+  ).toBe(20000);
 });
 
 test('made: its plan item is the contribution, "Уже отложено" lowers it; the next month counts it again from what is saved', async () => {

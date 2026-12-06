@@ -119,11 +119,11 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     expect(screen.queryByText('Удалить категорию')).toBeNull();
   });
 
-  test('4.2.13: «В плане» in the creation sheet: the kind is saved right after', async () => {
+  test('4.2.13: «В плане» in the creation sheet: the kind is saved right after; «Не выбрано» — none', async () => {
     await tap('Новая категория');
     expect(await screen.findByText('В плане')).toBeTruthy();
-    expect(screen.getByText('Траты с лимитом')).toBeTruthy();
-    expect(screen.getByText('Копилка')).toBeTruthy();
+    expect(screen.getByText('Каждый месяц')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Не выбрано/, checked: true })).toBeTruthy();
     await tap('Копилка');
     await fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Новые горы');
     await tap('Создать');

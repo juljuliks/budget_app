@@ -21,7 +21,7 @@ import { getDb } from '@/db';
 import { subscriptionsCategoryId } from '@/db/categories';
 import { savePayment, turnRecurring } from '@/db/recurring';
 import { addManualTransaction } from '@/db/transactions';
-import { setPlanAmount, setPlanBudget } from '@/db/plans';
+import { setPlanAmount, setPlanBudget, setRegularItem } from '@/db/plans';
 
 const N = ' ';
 const subs = async () =>
@@ -352,7 +352,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     expect(screen.queryByRole('radio', { name: /Разовый платёж/ })).toBeNull();
   });
 
-  test('without "Подписки", once a year: "Откладывать каждый месяц?" in the plan\'s sheet — "Да" saves up for it as a fund', async () => {
+  test('without "Подписки", once a year (made before such became funds): "Откладывать каждый месяц?" in the plan\'s sheet — "Да" saves up for it', async () => {
     await openApp(async () => {
       await seed();
       const id = (await (
@@ -368,11 +368,11 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         due: '2027-09-15',
       });
     });
-    // its page: «В плане» — «Регулярный платёж», what it is, «Изменить ›» — its sheet
+    // its page: «В плане» — «Каждый месяц», what it is, «Изменить ›» — the plan's sheet
     await openMenu('Категории');
     await tap('🏠 Дом и коммуналка');
     expect(await screen.findByText('1 200\u00a0₾ · раз в год')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /Регулярный платёж/, checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Каждый месяц/, checked: true })).toBeTruthy();
     await tap('Изменить ›');
     expect(await screen.findByText('Откладывать каждый месяц?')).toBeTruthy();
     // saved before without it: "Нет" chosen
@@ -389,7 +389,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     );
     // monthly: no question
     await tap(await screen.findByText('Изменить ›'));
-    await tap(await screen.findByText('Каждый месяц'));
+    await tap('Каждый месяц');
     expect(screen.queryByText('Откладывать каждый месяц?')).toBeNull();
   });
 
@@ -423,43 +423,75 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         await getDb()
       ).get(`SELECT kind, limit_minor FROM plan_items WHERE ym = '2026-10' AND category_id = ${home}`),
     ).toEqual({ kind: 'subs', limit_minor: 80000 });
-    // its row: the month's amount only; the payment — on its category's page
+    // its sheet in the plan: the payment itself — how often, its amount and day (saved to its category)
     await openPlanOf('🏠 Дом и коммуналка');
-    expect(await screen.findByText('В плане — 800\u00a0₾')).toBeTruthy();
-    await tap('Изменить в категории ›');
-    await tap(await screen.findByText('Изменить ›'));
     expect(await screen.findByDisplayValue('800')).toBeTruthy();
     expect(screen.getByText('Сумма платежа')).toBeTruthy();
     // the day as it was put in, not the next one
     expect(await screen.findByText(/^3 октября 2026/)).toBeTruthy();
     expect(screen.getByText('Дата списания')).toBeTruthy();
     expect(screen.getByText('Следующие — раз в год от этой даты; списание встанет в план своего месяца.')).toBeTruthy();
-    // every month: the amount in the plan's sheet, the day here and optional (kept from the yearly one)
+    // every month: the amount the month's, the day optional (kept from the yearly one)
     await tap('Каждый месяц');
     expect(await screen.findByText('Сумма — в плане месяца, списание — в этот день каждого месяца.')).toBeTruthy();
     expect(screen.getByText('Дата списания (необязательно)')).toBeTruthy();
     expect(screen.queryByText('Выбрать операцию')).toBeNull();
   });
 
+  test("a past month's plan: the kind shown only, nothing to change — a yearly payment's amount", async () => {
+    await openApp(async () => {
+      await seed();
+      const db = await getDb();
+      const idOf = async (name: string) =>
+        (await db.get<{ id: number }>('SELECT id FROM categories WHERE name = ?', [name]))!.id;
+      await savePayment({
+        category_id: await idOf('Дом и коммуналка'),
+        merchant_key: null,
+        name: 'Дом и коммуналка',
+        amount_minor: 80000,
+        currency: 'GEL',
+        period: 12,
+        due: '2026-10-03',
+      });
+    });
+    await tap('Статистика');
+    await tap('Предыдущий месяц');
+    await openPlanOf('🏠 Дом и коммуналка');
+    expect(await screen.findByText('В плане — 800\u00a0₾')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Траты с лимитом' })).toBeNull();
+    expect(screen.queryByText('Как часто')).toBeNull();
+  });
+
+  test("a past month's regular payment within the month: how often as a line, the month's days", async () => {
+    await openApp(async () => {
+      await seed();
+      const db = await getDb();
+      const id = (await db.get<{ id: number }>("SELECT id FROM categories WHERE name = 'Одежда'"))!.id;
+      // September 2026: 4 Mondays, 4 Thursdays
+      await setRegularItem('2026-09', id, { every: 'week', weekdays: 9, unit_minor: 2000, until: null }, 'GEL');
+    });
+    await tap('Статистика');
+    await tap('Предыдущий месяц');
+    await openPlanOf('👕 Одежда');
+    expect(await screen.findByText('пн, чт')).toBeTruthy();
+    expect(screen.getByText('8 раз в сентябре — 160\u00a0₾')).toBeTruthy();
+    expect(screen.queryByText('Как часто')).toBeNull();
+  });
+
   test('without "Подписки", every month without a day: the amount stands in each month\'s plan (as a one-off payment repeated each month was)', async () => {
     await openApp(seed);
     await tap('Статистика');
     await openPlanOf('🏠 Дом и коммуналка');
-    await tap('Изменить в категории ›');
-    await tap(await screen.findByText('Регулярный платёж'));
-    await tap('Настроить');
+    // a one-off payment made a regular one: «Каждый месяц», its amount as it was
+    await tap(await screen.findByRole('radio', { name: /^Регулярный платёж/ }));
+    expect(screen.getByRole('button', { name: 'Каждый месяц', selected: true })).toBeTruthy();
     expect(
       await screen.findByText('Сумма — в плане месяца. С датой платёж встанет на шкалу месяца в статистике.'),
     ).toBeTruthy();
     expect(screen.getByText('Дата списания (необязательно)')).toBeTruthy();
-    // on its page: how often only — a month's amount is the plan's
-    expect(screen.queryByDisplayValue('800')).toBeNull();
+    expect(screen.getByDisplayValue('800')).toBeTruthy();
     await tap('Сохранить');
-    // this month's amount kept (800): no plan's sheet, the page stays
     expect(await screen.findByText('План «🏠 Дом и коммуналка» сохранён')).toBeTruthy();
-    expect(await screen.findByText('каждый месяц')).toBeTruthy();
-    expect(screen.queryByText('‹ Назад')).toBeNull();
-    await back();
     const db = await getDb();
     expect(await db.get('SELECT merchant_key, amount_minor, due FROM recurring_payments')).toEqual({
       merchant_key: null,
@@ -482,13 +514,11 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     );
   });
 
-  test("every month with a day: set on its category's page; in the plan's sheet «каждый месяц · 20-го»; on the stats' bar on that day", async () => {
+  test("every month with a day: set in the plan's sheet; there «каждый месяц · 20-го»; on the stats' bar on that day", async () => {
     await openApp(seed);
     await tap('Статистика');
     await openPlanOf('🏠 Дом и коммуналка');
-    await tap('Изменить в категории ›');
-    await tap(await screen.findByText('Регулярный платёж'));
-    await tap('Настроить');
+    await tap(await screen.findByRole('radio', { name: /^Регулярный платёж/ }));
     // the first: "Дата списания" (then "Дата окончания")
     await act(async () => {
       await fireEvent.press((await screen.findAllByLabelText('Выбрать дату'))[0]);
@@ -498,7 +528,6 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     expect(await screen.findByText('Сумма — в плане месяца, списание — в этот день каждого месяца.')).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('План «🏠 Дом и коммуналка» сохранён')).toBeTruthy();
-    await back();
     const db = await getDb();
     await waitFor(async () =>
       expect(await db.get('SELECT amount_minor, due FROM recurring_payments')).toEqual({
@@ -512,20 +541,14 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         "SELECT p.kind, p.limit_minor FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = '2026-10' AND c.name = 'Дом и коммуналка'",
       ),
     ).toEqual({ kind: 'subs', limit_minor: 80000 });
-    // the plan's sheet: the amount; the day shown by how often, set on the page
+    // the plan's sheet: the amount, how often and the day as set on the page
     await openPlanOf('🏠 Дом и коммуналка');
-    expect(await screen.findByText('каждый месяц · 20-го')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Как часто, дата списания и окончания — на странице категории. Сумма переходит в следующие месяцы.',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText('Дата списания (необязательно)')).toBeNull();
-    // saved as it is: the day kept
-    await tap('Сохранить');
-    await waitFor(async () =>
-      expect(await db.get('SELECT due FROM recurring_payments')).toEqual({ due: '2026-10-20' }),
-    );
+    expect(await screen.findByDisplayValue('800')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Каждый месяц', selected: true })).toBeTruthy();
+    expect(await screen.findByText(/^20 октября 2026/)).toBeTruthy();
+    // nothing changed: nothing to save, the day kept
+    expect(screen.getByRole('button', { name: 'Сохранить', disabled: true })).toBeTruthy();
+    expect(await db.get('SELECT due FROM recurring_payments')).toEqual({ due: '2026-10-20' });
     await backToTabs();
     // on the stats' bar: its day; paid already (the rent of the 3rd covers it — paid early counts)
     expect(await screen.findByLabelText('Дом и коммуналка, 20 окт, оплачен')).toBeTruthy();
@@ -925,7 +948,7 @@ describe('6.7.8 saving up for a subscription', () => {
     // its page: another kind saved — the payments off, asked first
     await openMenu('Категории');
     await tap('🏠 Дом и коммуналка');
-    await tap(await screen.findByText('Разовый платёж'));
+    await tap(await screen.findByText('Не выбрано'));
     await tap('Сохранить');
     expect(await screen.findByText('Выключить регулярные платежи?')).toBeTruthy();
     expect(screen.getByText(/^На платежи уже отложено: Страховка — 10/)).toBeTruthy();

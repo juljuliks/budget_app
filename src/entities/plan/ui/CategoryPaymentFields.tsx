@@ -25,14 +25,20 @@ export type CategoryPaymentForm = RepeatForm & {
   saving: (SavingChoice & { startBad: boolean }) | null;
 };
 
-type Props = { ym: string; categoryId: number; form: UseFormReturn<CategoryPaymentForm> };
+type Props = {
+  ym: string;
+  categoryId: number;
+  form: UseFormReturn<CategoryPaymentForm>;
+  /** in the plan's sheet: a monthly one's amount is the month's (kept), a rarer one's — its own */
+  planAmount?: boolean;
+};
 
 /**
  * "Регулярный платёж", "Каждый месяц" … "Раз в год": "Дата списания" (monthly — "(необязательно)") and "Дата окончания"; its saved payment comes back
  * (amount, how often, the day as it was put in). Only the plan: each charge stands in its month (none before the month it
  * was made in), nothing is matched with operations.
  */
-export default function CategoryPaymentFields({ ym, categoryId, form }: Props) {
+export default function CategoryPaymentFields({ ym, categoryId, form, planAmount }: Props) {
   const [period, next, value, currency] = useWatch({
     control: form.control,
     name: ['period', 'next', 'value', 'currency'],
@@ -47,8 +53,9 @@ export default function CategoryPaymentFields({ ym, categoryId, form }: Props) {
         if (own)
           form.reset({
             ...form.getValues(),
-            value: toInputValue(own.amount_minor),
-            currency: own.currency,
+            ...(planAmount && own.period === 1
+              ? {}
+              : { value: toInputValue(own.amount_minor), currency: own.currency }),
             period: own.period,
             next: own.due,
             until: own.until,

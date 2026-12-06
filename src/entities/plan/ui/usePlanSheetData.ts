@@ -26,7 +26,12 @@ import type { PlanAmountTarget } from './PlanAmountModal';
 import { itemKindOf } from './sheetOptions';
 
 export type PlanSheetForm = RegularForm &
-  DueForm & { value: string; currency: Currency; kind: PlanKind; norm: NormPeriod };
+  DueForm & {
+    value: string;
+    currency: Currency;
+    kind: PlanKind;
+    norm: NormPeriod;
+  };
 
 /** A one-off payment's day in the form: as its default (nothing changed) and as what it shows. */
 function setDue(form: UseFormReturn<DueForm>, due: string | null) {
@@ -43,7 +48,6 @@ export function usePlanSheetData(
   target: PlanAmountTarget | null,
   form: UseFormReturn<PlanSheetForm>,
   shown: Currency,
-  setup?: boolean,
 ) {
   // the most this category can get = amount to distribute − the other categories (null = no amount set), in the app's currency
   const [free, setFree] = useState<{ minor: number; currency: Currency } | null>(null);
@@ -57,8 +61,6 @@ export function usePlanSheetData(
   // the item in the month's plan already; the category's own payment's period (null — none)
   const [inPlan, setInPlan] = useState(true);
   const [ownPeriod, setOwnPeriod] = useState<number | null>(null);
-  // the latest month's amount of it (in its currency): «Настроить» of a monthly payment without this month's keeps it
-  const [lastAmount, setLastAmount] = useState(0);
   // a category with "Подписки": has it subscriptions (off in the plan — they count again)
   const [hasSubs, setHasSubs] = useState(false);
   useEffect(() => {
@@ -91,7 +93,7 @@ export function usePlanSheetData(
       setInPlan(!!item);
       setOwnPeriod(payment?.period ?? null);
       // its own payment, how often and its end (the sheet saves them back as they are)
-      if (payment && !setup) {
+      if (payment) {
         form.setValue('period', payment.period);
         form.setValue('until', payment.until);
         form.resetField('next', { defaultValue: payment.due });
@@ -113,9 +115,6 @@ export function usePlanSheetData(
           : null,
       );
       setSpent(spentMinor === null ? null : { minor: spentMinor, ym });
-      setLastAmount(last?.limit_minor ?? 0);
-      if (setup && !target.limit_minor && !target.every && last) form.setValue('currency', last.currency);
-      if (setup) return;
       // not in the plan yet: the amount it was opened with (what the category spent), else last month's item —
       // ready to save as is (so it counts as a change); the kind and pattern from last month either way
       const dirty = { shouldDirty: true };
@@ -130,7 +129,7 @@ export function usePlanSheetData(
       if (!item && !target.by_merchant) form.setValue('kind', itemKindOf(own), dirty);
       if (!target.limit_minor && last && !target.norm_period) form.setValue('norm', last.norm_period, dirty);
     })().catch(toastFailure('load plan budget', LOAD_FAILED));
-  }, [ym, target, form, shown, setup]);
+  }, [ym, target, form, shown]);
 
-  return { free, locked, previous, average, spent, inPlan, ownPeriod, lastAmount, hasSubs };
+  return { free, locked, previous, average, spent, inPlan, ownPeriod, hasSubs };
 }

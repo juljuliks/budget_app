@@ -4,7 +4,8 @@
 // fit is put in the next months (cap_minor, taken_minor; no question asked). Its spending is taken from what is saved;
 // spending past it is the month's (a shortage, over the plan). A past month's contribution is what its close said went in
 // ("Итоги месяца", fund_confirms; no answer — nothing); the current one and the coming ones are counted again as the
-// spending changes. Deleted: what was saved goes to that month's savings.
+// spending changes. Deleted: what was saved goes to that month's savings. One that repeats (`period`: a payment "Раз в
+// год" …) saves for each charge in turn: its `due` moves on by the period once the charge's month is over.
 import { getDb } from '../index';
 import type { Db } from '../types';
 import { Currency } from '../fx';
@@ -17,8 +18,10 @@ export type Fund = {
   /** how much to save, in `currency` */
   target_minor: number;
   currency: Currency;
-  /** by when, 'YYYY-MM-DD' */
+  /** by when, 'YYYY-MM-DD'; one that repeats — its next charge (its month not over yet) */
   due: string;
+  /** repeats every `period` months (its charge, saved up for each time); null — once */
+  period: number | null;
   /** saved before the app (Уже отложено) */
   start_minor: number;
   /** the month it was made in: its contributions and spending count from it */
@@ -59,16 +62,40 @@ export function monthsBetween(from: string, to: string): number {
   return Math.max(0, (b.year - a.year) * 12 + (b.month - a.month) + 1);
 }
 
+/** `day` moved by `months`; a day past the month's end is its last day. */
+function plusMonths(day: string, months: number): string {
+  const first = new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + months, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const y = first.getFullYear();
+  const m = String(first.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}-${String(Math.min(Number(day.slice(8)), last)).padStart(2, '0')}`;
+}
+
+/** The charge a fund saves for in `ym`: its date; one that repeats — the first of its charges in `ym` or after. */
+export function dueIn(fund: Pick<Fund, 'due'> & { period?: number | null }, ym: string): string {
+  let due = fund.due;
+  for (let k = 1; fund.period && due.slice(0, 7) < ym; k++) due = plusMonths(fund.due, fund.period * k);
+  return due;
+}
+
 /** A month's contribution: what is left to save over the months left (with the due month), rounded up to whole units. */
-export function contributionOf(fund: Pick<Fund, 'target_minor' | 'due'>, ym: string, saved: number): number {
-  const left = monthsBetween(ym, fund.due.slice(0, 7));
+export function contributionOf(
+  fund: Pick<Fund, 'target_minor' | 'due'> & { period?: number | null },
+  ym: string,
+  saved: number,
+): number {
+  const left = monthsBetween(ym, dueIn(fund, ym).slice(0, 7));
   if (left === 0) return 0;
   const need = Math.max(0, fund.target_minor - saved);
   return Math.ceil(need / left / 100) * 100;
 }
 
-type FundRow = Omit<Fund, 'currency'> & { currency: string };
-const asFund = (r: FundRow): Fund => ({ ...r, currency: asCurrency(r.currency) });
+type FundRow = Omit<Fund, 'currency' | 'period'> & { currency: string; period: number | null };
+/** one that repeats: its next charge as of now */
+const asFund = (r: FundRow): Fund => {
+  const period = r.period && r.period > 0 ? r.period : null;
+  return { ...r, period, due: dueIn({ due: r.due, period }, currentYm()), currency: asCurrency(r.currency) };
+};
 
 export async function getFund(categoryId: number, db?: Db): Promise<Fund | null> {
   db ??= await getDb();

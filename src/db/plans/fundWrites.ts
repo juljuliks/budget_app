@@ -6,13 +6,27 @@ import { currentYm } from './months';
 import { ownMonth } from './budget';
 import { contributionOf, Fund, fundLedger, getFund, refreshFundItems, ymBefore } from './funds';
 
-export type FundInput = { target_minor: number; currency: Currency; due: string; start_minor: number };
+export type FundInput = {
+  target_minor: number;
+  currency: Currency;
+  due: string;
+  start_minor: number;
+  /** repeats every `period` months (a payment "Раз в год" …); null / none — once */
+  period?: number | null;
+};
 
 /** The fund `input` would make of the category from `ym` (a fund it is already keeps its start, unless deleted). */
 async function draftFund(ym: string, categoryId: number, input: FundInput): Promise<Fund> {
   const old = await getFund(categoryId);
   const since = old && !old.closed_ym && old.since_ym < ym ? old.since_ym : ym;
-  return { category_id: categoryId, ...input, since_ym: since, closed_ym: null, released_minor: null };
+  return {
+    category_id: categoryId,
+    ...input,
+    period: input.period ?? null,
+    since_ym: since,
+    closed_ym: null,
+    released_minor: null,
+  };
 }
 
 /** The month's contribution `input` would make: what is left to save over the months left, from what it has at the month's start. */
@@ -37,10 +51,10 @@ export async function setFund(ym: string, categoryId: number, input: FundInput, 
   const db = await getDb();
   await db.transaction(async (t) => {
     await t.run(
-      `INSERT INTO funds (category_id, target_minor, currency, due, start_minor, since_ym, closed_ym, released_minor) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)
+      `INSERT INTO funds (category_id, target_minor, currency, due, start_minor, since_ym, closed_ym, released_minor, period) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?)
         ON CONFLICT(category_id) DO UPDATE SET target_minor = excluded.target_minor, currency = excluded.currency, due = excluded.due,
-          start_minor = excluded.start_minor, since_ym = excluded.since_ym, closed_ym = NULL, released_minor = NULL`,
-      [categoryId, input.target_minor, input.currency, input.due, input.start_minor, fund.since_ym],
+          start_minor = excluded.start_minor, since_ym = excluded.since_ym, closed_ym = NULL, released_minor = NULL, period = excluded.period`,
+      [categoryId, input.target_minor, input.currency, input.due, input.start_minor, fund.since_ym, fund.period],
     );
     await t.run("UPDATE categories SET impulse = 0, plan_kind = 'fund' WHERE id = ?", [categoryId]);
     await ownMonth(ym, t);
