@@ -8,7 +8,7 @@ type Raw = {
   close: () => void;
 };
 
-/** Statements run on any connection so far: the stats' query budget is tested against it (tests/logic/statsQueries). */
+/** Statements run on any connection so far: the stats' query budget is tested against it (src/db/plans/stats.queries.test.ts). */
 export const queryCounter = { count: 0 };
 
 /**

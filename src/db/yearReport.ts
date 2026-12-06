@@ -1,6 +1,6 @@
 // «Итоги года»: a year month by month (what came in, was spent, put aside, its share of the budget) and in all (the
 // savings planned and put aside, the funds, where the money went, the impulsive purchases). The
-// spending is read once for the year (not monthStats in a loop): tests/logic/statsQueries.test.ts.
+// spending is read once for the year (not monthStats in a loop): src/db/plans/stats.queries.test.ts.
 import { getDb } from './index';
 import { Currency, dateKey } from './fx';
 import { categoryLabel } from './categories';

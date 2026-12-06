@@ -16,8 +16,8 @@
     "jsx": "react-native",
     "types": ["node", "jest"],
     "baseUrl": ".",
-    "paths": { "@/*": ["src/*"] }
+    "paths": { "@/*": ["src/*"], "@tests/*": ["tests/*"] }
   },
-  "include": ["src/**/*", "tests/**/*"],
+  "include": ["src/**/*", "tests/**/*", "eslint-rules/**/*.ts"],
   "exclude": ["dist"]
 }

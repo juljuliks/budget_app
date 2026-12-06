@@ -28,17 +28,17 @@ model: haiku
    (`tone`, `title`, `text`, `onPress` / `close` / `action`), свою коробку с фоном не рисовать. Поле ввода — `shared/ui/TextField` (`label`, `hint` / `error`, `amount`, `large`,
    `suffix` ₾, `right` — валюта), поиск — `SearchBar`; свой `TextInput` — ошибка `app/text-input`. Строка «значок · название · сумма» —
    `shared/ui/AmountRow`. У тапаемого — `accessibilityRole`, у значка — `accessibilityLabel` и `hitSlop` (меньше 44 pt с
-   `hitSlop` — провал `tests/screens/a11y.test.tsx`). Новый компонент или вариант `shared/ui` —
+   `hitSlop` — провал `src/app/a11y.screen.test.tsx`). Новый компонент или вариант `shared/ui` —
    кадр в каталоге «Компоненты» (`screens/catalog`, debug)
    (ARCHITECTURE.md §1, после страниц и шитов).
-6. Расчёты — в `.ts` (`model/`) с тестом в `tests/logic/`; чем покрыть новый файл (свой тест или тест экрана) и пороги
+6. Расчёты — в `.ts` (`model/`) с тестом `X.test.ts` рядом; чем покрыть новый файл (свой тест или тест экрана) и пороги
    покрытия — ARCHITECTURE.md «Тесты»; тексты — в `texts.ts` и по GLOSSARY.md; вид — из темы:
    цвета `colors` (`colors.onAccent` для текста на акценте), размеры текста, отступы, радиусы — `shared/theme/tokens.ts`
    (`font.body`, `weight.semibold`, `space[12]`, `radius.md`, круг — `radius.pill`), литералы ловит `app/theme-tokens`; новый цвет текста или фон под ним — пара ≥ 4.5:1 в
-   `tests/logic/contrast.test.ts` (`faint` — не для текста); месяцы и дни недели — `shared/lib/dates.ts`, не новая копия.
+   `src/shared/theme/theme.contrast.test.ts` (`faint` — не для текста); месяцы и дни недели — `shared/lib/dates.ts`, не новая копия.
 7. Списки и статистика: строка длинного списка — `React.memo`, обработчики стабильные (`useStableCallback`); новый
-   расчёт статистики — одной выборкой, не `periodStats` в цикле: бюджет запросов — `tests/logic/statsQueries.test.ts`.
-   Число перерисовок ключевых действий — пороги `MAX` в `tests/screens/renders.test.tsx`: превысило — искать обработчик,
+   расчёт статистики — одной выборкой, не `periodStats` в цикле: бюджет запросов — `src/db/plans/stats.queries.test.ts`.
+   Число перерисовок ключевых действий — пороги `MAX` в `src/app/renders.screen.test.tsx`: превысило — искать обработчик,
    созданный заново, или потерянный `memo` (в сообщении — самые частые компоненты).
 8. Загрузка экрана: пока данных нет — `Loading`; `useLoadFailed`, упало — `<Loading failed onRetry={load} />`, не тост и
    не вечный спиннер; `Empty` — только когда данные пришли (не загружено — `null`, не `[]`). Ошибка действия — тост
@@ -50,7 +50,7 @@ model: haiku
 
 - **Данные** — хук `model/use<Name>Data.ts` (загрузка, `useLatestRequest`, подписка `onTransactionsChanged`).
 - **Производное** — чистая функция `model/<name>View.ts`: из данных всё, что рисуют части (суммы, секции,
-  форматтеры), в одном объекте; без React — с тестом в `tests/logic/`.
+  форматтеры), в одном объекте; без React — с тестом `<name>View.test.ts` рядом.
 - **Действия** — хук `model/use<Name>Actions.ts` или команды: вопросы `sheetAlert`, тосты, команды записи.
 - **Части** — `parts/` (экран) или `ui/` (слайс): компонент на файл, общий `styles.ts` слайса.
 - **Липкие заголовки**: `StickyScrollView` липнет только к своим `SectionHeader` среди детей и фрагментов. Секцию с

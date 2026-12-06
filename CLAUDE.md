@@ -27,9 +27,10 @@
 ## Команды
 
 ```sh
-npm test                                        # весь Jest (~100 с): logic + screens
-npx jest --selectProjects logic                 # логика: парсер, база, план, отчёт (ts-jest, node)
-npx jest tests/screens/stats.test.tsx -t "5.1"   # один файл / кейсы раздела (путь — не после --selectProjects)
+npm test                                        # весь Jest (~100 с): logic + ui
+npx jest --selectProjects logic                 # логика: *.test.ts — парсер, база, план, отчёт (ts-jest, node)
+npx jest src/screens/stats -t "5.1"             # папка / файл / кейсы раздела (путь — не после --selectProjects)
+npm run test:related                            # тесты изменённого кода и его покрытие (хук Stop — сам в конце хода)
 npx tsc --noEmit -p .                           # типы
 npm run lint                                    # ESLint: размеры файлов и границы слоёв (ARCHITECTURE.md)
 npm run format                                  # Prettier — перед коммитом (CI проверяет format:check)
@@ -38,17 +39,20 @@ tests/e2e/run.sh [flow ...]                     # Maestro на эмулятор�
 ```
 
 Gradle — только JDK 17: `JAVA_HOME=$(/usr/libexec/java_home -v 17)` (по умолчанию в системе Java 27).
-Длинные прогоны тестов — через агента `test-runner`: он вернёт только упавшие.
+Длинные прогоны тестов — через агента `test-runner`: он вернёт только упавшие. Хук `Stop` в конце хода сам гоняет
+тесты изменённого кода и проверяет его покрытие (ARCHITECTURE.md «Тесты»); его отчёт — исправить или сказать, почему нет.
 
 ## Тесты
 
-- Всё в `tests/`: `logic/`, `screens/`, `e2e/`; что где, план и карта покрытия — [tests/README.md](tests/README.md).
-- Кейсы плана по разделам: для Jest — `tests/screens/plan/N-*.md`, на устройстве — `tests/e2e/plan/N-*.md`; какой
+- Тесты — рядом с кодом (ARCHITECTURE.md «Тесты»): модульный `X.test.ts(x)` возле `X.ts(x)`, сценарий
+  `<тема>.screen.test.tsx` в папке экрана, с которого он начинается. В `tests/` — план, хелперы, seed'ы, фикстуры,
+  Maestro; что где и карта покрытия — [tests/README.md](tests/README.md). Общее из `tests/` — через `@tests/`.
+- Кейсы плана по разделам: для Jest — `tests/plan/N-*.md`, на устройстве — `tests/e2e/plan/N-*.md`; какой
   кейс в каком файле теста — карта в tests/README.md. Читать только нужный раздел.
-- **screens** (`tests/screens/*.test.tsx`): весь `<App />` через RNTL на SQLite в памяти (better-sqlite3,
-  `driver` замаплен на `src/db/driver.ts`). «Сегодня» — чт 15.10.2026 12:00, время идёт (`setup.ts`).
+- **Сценарии** (`*.screen.test.tsx`, проект `ui`): весь `<App />` через RNTL на SQLite в памяти (better-sqlite3,
+  `driver` замаплен на `src/db/driver.ts`). «Сегодня» — чт 15.10.2026 12:00, время идёт (`tests/app/setup.ts`).
   `console.error` в тесте — провал. Списки без виртуализации.
-- Хелперы в `tests/screens/app.tsx`: `openApp(seed)`, `tap(text | /re/ | '#testId')` — ждёт элемент и ищет в
+- Хелперы в `tests/app/app.tsx` (`@tests/app/app`): `openApp(seed)`, `tap(text | /re/ | '#testId')` — ждёт элемент и ищет в
   верхнем открытом BottomSheet, `longPress`, `rowOf`, `scrollTo(testId, text)`, `openSettings`, `toggleSwitch`, `texts()`,
   `countRenders(action)` — сколько раз какой компонент перерисовался.
 - Seed'ы общие с Maestro: `tests/e2e/seeds.ts` (`base`, `empty`, `ops`, `planned`, `autoCategory`, `buy`, `rule`,

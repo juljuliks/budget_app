@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "test": "jest",
+    "test:related": "node scripts/related-tests.mjs",
     "typecheck": "tsc --noEmit -p .",
-    "lint": "eslint src",
+    "lint": "eslint src tests --no-error-on-unmatched-pattern",
     "emulator": "./scripts/emulator.sh",
     "apk": "./scripts/apk_to_desktop.sh",
     "release": "./scripts/release.sh",
-    "format": "prettier --write \"src/**/*.{ts,tsx,js}\" \"tests/**/*.{ts,tsx,js}\" \"eslint-rules/**/*.js\" \"*.js\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js}\" \"tests/**/*.{ts,tsx,js}\" \"eslint-rules/**/*.js\" \"*.js\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,js}\" \"tests/**/*.{ts,tsx,js}\" \"eslint-rules/**/*.{js,ts}\" \"*.js\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js}\" \"tests/**/*.{ts,tsx,js}\" \"eslint-rules/**/*.{js,ts}\" \"*.js\"",
     "knip": "knip",
     "coverage": "jest --coverage --silent"
   },

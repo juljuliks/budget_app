@@ -7,7 +7,7 @@
 
 Каждый шаг — отдельный коммит (коммит и пуш — по «пуш»): `npx tsc --noEmit -p .`, `npm run lint`, нужные файлы Jest,
 весь `npm test` — через агента `test-runner`; перед новыми файлами — скилл `architecture`, после — скилл `finish`
-(глоссарий, README, план тестов `tests/screens/plan/7-report.md`, IMPROVEMENTS.md). Затронуты уведомления — Maestro
+(глоссарий, README, план тестов `tests/plan/7-report.md`, IMPROVEMENTS.md). Затронуты уведомления — Maestro
 `year-report`, `notification-open`.
 
 Сделано: **шаги 0–7** (23 ноября 2026); шаг 0 — запушен, 1–7 — в рабочей копии до «пуш».

@@ -1,5 +1,6 @@
 // The app's own lint rules (eslint.config.js, plugin "app"): accessibility of what is tapped (REFACTOR_PLAN.md C5 —
-// eslint-plugin-react-native-a11y is stuck on eslint 8) and the hook's size (ARCHITECTURE.md §1: a hook — up to 100).
+// eslint-plugin-react-native-a11y is stuck on eslint 8), the hook's size (ARCHITECTURE.md §1: a hook — up to 100) and
+// where a test lives (testPlacement.js).
 const TOUCHABLE = /^(Pressable|Touchable(Opacity|Highlight|WithoutFeedback|NativeFeedback))$/;
 /** what an icon is drawn with: a touchable of only these has no text a screen reader could read */
 const ICON = /(Icon|Svg|Image|Path|Circle|Rect|Line|^G|^View)$/;
@@ -93,6 +94,7 @@ const themeTokens = {
 
 module.exports = {
   rules: {
+    'test-placement': require('./testPlacement'),
     'theme-tokens': themeTokens,
     'touchable-role': touchableRule('A touchable says what it is (accessibilityRole)', (el) =>
       attr(el, 'accessibilityRole') || attr(el, 'role')

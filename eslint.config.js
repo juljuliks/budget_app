@@ -63,11 +63,14 @@ const asWarnings = (rules = {}) =>
   );
 /** typescript-eslint's rules: errors in all of src (its warnings fixed layer by layer, REFACTOR_PLAN.md stage 5) */
 const STRICT = ['src/**/*.{ts,tsx}'];
+/** the tests beside the code (ARCHITECTURE.md «Тесты»): no sizes, layers or strict types — a test reaches what it checks */
+const TESTS = ['src/**/*.test.{ts,tsx}'];
 
 /** strict TypeScript (REFACTOR_PLAN.md A5): typescript-eslint recommended-type-checked */
 const TYPE_CHECKED = tseslint.configs.recommendedTypeChecked.map((c) => ({
   ...c,
   files: ['src/**/*.{ts,tsx}'],
+  ignores: TESTS,
   rules: asWarnings(c.rules),
 }));
 
@@ -75,6 +78,7 @@ module.exports = tseslint.config(
   { ignores: ['node_modules/**', 'android/**', 'ios/**', 'dist/**', 'coverage/**', '**/*.js'] },
   {
     files: ['src/**/*.{ts,tsx}'],
+    ignores: TESTS,
     languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true, tsconfigRootDir: __dirname } },
     plugins: { 'react-hooks': reactHooks, app },
     linterOptions: { reportUnusedDisableDirectives: 'warn' },
@@ -84,39 +88,52 @@ module.exports = tseslint.config(
       'app/max-hook-lines': ['error', { max: 100 }],
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
-      // accessibility (REFACTOR_PLAN.md C5, stage 7; the sizes on screen — tests/screens/a11y.test.tsx)
+      // accessibility (REFACTOR_PLAN.md C5, stage 7; the sizes on screen — src/app/a11y.screen.test.tsx)
       'app/touchable-role': 'error',
       'app/icon-touchable-label': 'error',
       'app/icon-touchable-hit-slop': 'error',
+      // the app imports no tests (ARCHITECTURE.md «Тесты»)
+      'app/test-placement': 'error',
     },
+  },
+  // a test beside the code it checks, named after it; none left in tests/ (Jest looks in src/)
+  {
+    files: [...TESTS, 'tests/**/*.test.{ts,tsx}'],
+    languageOptions: { parser: tseslint.parser },
+    // the other rules are not run on tests: their eslint-disable comments are neither unknown nor unused
+    plugins: { app, '@typescript-eslint': tseslint.plugin, 'react-hooks': reactHooks },
+    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    rules: { 'app/test-placement': 'error' },
   },
   ...TYPE_CHECKED,
   // layers already cleaned up (REFACTOR_PLAN.md stage 5): the type-checked rules are errors there
-  ...tseslint.configs.recommendedTypeChecked.map((c) => ({ ...c, files: STRICT })),
+  ...tseslint.configs.recommendedTypeChecked.map((c) => ({ ...c, files: STRICT, ignores: TESTS })),
   // the look from the theme (REFACTOR_PLAN.md B2): the scales and colors live in shared/theme; the palettes of
   // categories and banks are data
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/shared/theme/**', 'src/domain/colors.ts', 'src/domain/banks.ts'],
+    ignores: ['src/shared/theme/**', 'src/domain/colors.ts', 'src/domain/banks.ts', ...TESTS],
     rules: { 'app/theme-tokens': 'error' },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/shared/ui/**'],
+    ignores: ['src/shared/ui/**', ...TESTS],
     rules: { 'app/text-button': 'error', 'app/text-input': 'error' },
   },
   // the core (db, ingest, categorize, parsers, …): no React layers, no React; shared/lib and shared/navigation are fine
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: [...LAYERS.map((l) => `src/${l}/**`), 'src/native/**', 'src/notifications/**'],
+    ignores: [...LAYERS.map((l) => `src/${l}/**`), 'src/native/**', 'src/notifications/**', ...TESTS],
     rules: restrict(CORE_UI, CORE_MESSAGE, [], [NO_REACT, NO_RN]),
   },
   {
     files: ['src/native/**/*.{ts,tsx}', 'src/notifications/**/*.{ts,tsx}'],
+    ignores: TESTS,
     rules: restrict(CORE_UI, CORE_MESSAGE, [], [NO_REACT]),
   },
   {
     files: ['src/shared/**/*.{ts,tsx}'],
+    ignores: TESTS,
     rules: restrict(
       [...layer('app', 'screens', 'features', 'entities')],
       'shared knows nothing of the layers above it.',
@@ -125,6 +142,7 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/entities/**/*.{ts,tsx}'],
+    ignores: TESTS,
     rules: restrict(
       [...layer('app', 'screens', 'features'), '@/entities/**'],
       'An entity imports only shared and the core; inside its slice — relative paths. Something two entities need goes down to shared.',
@@ -133,6 +151,7 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/features/**/*.{ts,tsx}'],
+    ignores: TESTS,
     rules: restrict(
       [...layer('app', 'screens'), '@/features/**', ...deep('entities')],
       'A feature imports entities (through their index.ts), shared and the core — not another feature: the screen puts them together.',
@@ -141,6 +160,7 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/screens/**/*.{ts,tsx}'],
+    ignores: TESTS,
     rules: restrict(
       [...layer('app'), '@/screens/**', ...deep('features', 'entities')],
       'A screen imports features and entities through their index.ts, not another screen.',
@@ -149,6 +169,7 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/app/**/*.{ts,tsx}'],
+    ignores: TESTS,
     rules: restrict(
       deep('screens', 'features', 'entities'),
       'From outside a slice — only through its index.ts.',

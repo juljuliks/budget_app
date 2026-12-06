@@ -1,6 +1,6 @@
-// The databases tests start from: the end-to-end flows (seed.ts writes one to a file for the emulator) and the screens'
-// tests (tests/screens, on the in-memory database). Each fills the current database; `done()` then marks every
-// operation read except the ones made unread. Dates are around today.
+// The databases tests start from: the end-to-end flows (seed.ts writes one to a file for the emulator) and the
+// scenarios (`*.screen.test.tsx` beside the screens, on the in-memory database). Each fills the current database;
+// `done()` then marks every operation read except the ones made unread. Dates are around today.
 import { getDb } from '../../src/db';
 import { createCategory, findCategoryByName, topUpCategoryId, updateCategory } from '../../src/db/categories';
 import { currentYm, setFund, setLockedPct, setPlanAmount, setPlanBudget } from '../../src/db/plans';

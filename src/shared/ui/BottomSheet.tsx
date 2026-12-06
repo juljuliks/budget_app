@@ -194,7 +194,7 @@ export default function BottomSheet({ visible, onClose, title, onTitlePress, hea
       animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
-      // open, not sliding away: what the screen tests look in, its toasts too (tests/screens/app.tsx)
+      // open, not sliding away: what the screen tests look in, its toasts too (tests/app/app.tsx)
       testID={visible ? 'open-sheet' : undefined}
     >
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>

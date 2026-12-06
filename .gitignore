@@ -38,3 +38,6 @@ android/app/google-services.json
 
 # jest --coverage (npm run coverage)
 coverage/
+
+# npm run test:related: the last run (the Stop hook skips a run already green)
+.claude/related-tests.cache.json
