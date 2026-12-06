@@ -4,6 +4,7 @@ import BackLink from '@/shared/ui/BackLink';
 import BottomSheet from '@/shared/ui/BottomSheet';
 import Button from '@/shared/ui/Button';
 import EmojiPicker from '@/shared/ui/EmojiPicker';
+import DaysCalendar from '@/shared/ui/DaysCalendar';
 import Fab from '@/shared/ui/Fab';
 import RangeCalendar, { DayRange } from '@/shared/ui/RangeCalendar';
 import StepsNav from '@/shared/ui/StepsNav';
@@ -14,13 +15,14 @@ import Frame from './Frame';
 
 const noop = () => {};
 
-/** Over the screen and between steps: sheets, the input dialog, emoji, the calendar, «＋», steps. */
+/** Over the screen and between steps: sheets, the input dialog, emoji, the calendars, «＋», steps. */
 export default function SheetsDemo() {
   const [open, setOpen] = useState<'sheet' | 'input' | 'emoji' | null>(null);
   const close = () => setOpen(null);
   const [emoji, setEmoji] = useState('🛒');
   const [range, setRange] = useState<DayRange | null>(null);
   const [step, setStep] = useState(1);
+  const [marked, setMarked] = useState(['2026-10-05', '2026-10-08']);
   return (
     <>
       <Frame name="BottomSheet · TextInputModal · EmojiPicker" note="шит снизу; окно ввода одного значения; эмодзи">
@@ -46,6 +48,14 @@ export default function SheetsDemo() {
       </Frame>
       <Frame name="RangeCalendar" note="день или период: 1-й тап — день, 2-й — период, 3-й — заново">
         <RangeCalendar value={range} onChange={setRange} />
+      </Frame>
+      <Frame name="DaysCalendar" note="один месяц, дни отмечаются: тап — отметить или снять; после конца — серые">
+        <DaysCalendar
+          ym="2026-10"
+          value={marked}
+          maxDay="2026-10-25"
+          onToggle={(d) => setMarked((m) => (m.includes(d) ? m.filter((x) => x !== d) : [...m, d]))}
+        />
       </Frame>
       <Frame name="StepsNav · BackLink" note="шаги мастера («‹ Назад», точки); ссылка назад">
         <StepsNav

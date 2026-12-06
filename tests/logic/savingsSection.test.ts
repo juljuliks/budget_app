@@ -45,7 +45,8 @@ test('«Сбережения» this month: 💰, 🔒, then the farthest fund, t
     limit_minor: 20000,
     fund: { target_minor: 300000, due: '2027-07-31', saved_minor: 0, start_minor: 0 },
   });
-  // plan 600 + fund 200 + 🔒 100: 💰 100; spent 1 000 on the plan (400 over): 💰 100, 🔒 100, the fund 200
+  // plan 600 + fund 200 + 🔒 100: 💰 100; spent 1 000 on the plan (400 over): 💰 100 (just less saved — no overspend
+  // of it), 🔒 100, the fund 200
   const p = planView({
     ym: currentYm(),
     currency: 'GEL',
@@ -62,9 +63,77 @@ test('«Сбережения» this month: 💰, 🔒, then the farthest fund, t
   expect(s.parts.map((x) => [x.name, x.plan, x.now, x.status.text])).toEqual([
     ['🔒 Отложено сразу', 10000, 0, 'Перерасход взял 100 ₾'],
     ['🏖 Отпуск', 20000, 0, 'Перерасход взял 200 ₾ — следующие взносы станут больше'],
-    ['💰 Сэкономлено', 10000, 0, 'Перерасход взял 100 ₾'],
+    ['💰 Сэкономлено', 0, 0, 'не запланировано — решите в итогах месяца'],
   ]);
-  expect(s).toMatchObject({ plan: 40000, now: 0, past: 0, caption: 'К концу месяца, если дальше тратить по плану' });
+  expect(s).toMatchObject({
+    plan: 30000,
+    planned: 40000,
+    now: 0,
+    past: 0,
+    caption: 'К концу месяца, если дальше тратить по плану',
+  });
+});
+
+test('«Сбережения» this month, the overspend within 💰: 💰 less, no word of overspend; 🔒 as planned', () => {
+  const b = {
+    amount_minor: 100000,
+    currency: 'GEL',
+    unplanned_pct: 0,
+    to_savings: false,
+    locked_minor: 10000,
+    unplanned_minor: null,
+    carry: null,
+  } as PlanBudget;
+  // plan 600 + 🔒 100: 💰 300; spent 700 on the plan (100 over): 💰 200
+  const p = planView({
+    ym: currentYm(),
+    currency: 'GEL',
+    items: [item({ converted_minor: 60000, limit_minor: 60000 })],
+    budget: b,
+    toShown: (m) => m,
+    fromShown: (m) => m,
+    income: 0,
+    unplannedSpentMinor: 0,
+    spentBy: { byCategory: new Map([[1, 70000]]), total: 70000 },
+    hidden: false,
+  });
+  const s = currentSavings(p, money, false)!;
+  expect(s.parts.map((x) => [x.name, x.plan, x.now, x.status.text])).toEqual([
+    ['🔒 Отложено сразу', 10000, 10000, '✓ отложено в начале месяца'],
+    ['💰 Сэкономлено', 20000, 20000, 'не запланировано — решите в итогах месяца'],
+  ]);
+  expect(s).toMatchObject({ plan: 30000, planned: 40000, now: 30000 });
+});
+
+test('«Сбережения» of a month to come: as planned, 🔒 «отложится в начале месяца», no caption', () => {
+  const [y, m] = currentYm().split('-').map(Number);
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const p = planView({
+    ym: next,
+    currency: 'GEL',
+    items: [item({ converted_minor: 60000, limit_minor: 60000 })],
+    budget: {
+      amount_minor: 100000,
+      currency: 'GEL',
+      unplanned_pct: 0,
+      to_savings: false,
+      locked_minor: 10000,
+      unplanned_minor: null,
+      carry: null,
+    } as PlanBudget,
+    toShown: (m) => m,
+    fromShown: (m) => m,
+    income: 0,
+    unplannedSpentMinor: 0,
+    spentBy: { byCategory: new Map(), total: 0 },
+    hidden: false,
+  });
+  const s = currentSavings(p, money, false, next)!;
+  expect(s.parts.map((x) => [x.name, x.now, x.status.text])).toEqual([
+    ['🔒 Отложено сразу', 10000, 'отложится в начале месяца'],
+    ['💰 Сэкономлено', 30000, 'не запланировано — решите в итогах месяца'],
+  ]);
+  expect(s.caption).toBeNull();
 });
 
 test('«Сбережения» of a month over: what "Итоги" laid out; not done — "?", "Подвести итоги ›"; the leftover moved on — not in it', () => {
@@ -83,6 +152,8 @@ test('«Сбережения» of a month over: what "Итоги" laid out; not 
     ['🏖 Отпуск', 5000, '✓ отложено'],
     ['💰 Сэкономлено', 15000, '✓ отложено'],
   ]);
+  // 💰 is what was left: its plan is it, the section's planned as "Итоги" said
+  expect(s).toMatchObject({ plan: 50000, planned: 45000 });
   expect(s.closeYm).toBeNull();
   const open = pastSavings(
     {

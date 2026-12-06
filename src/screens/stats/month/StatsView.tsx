@@ -38,7 +38,7 @@ type Props = { year: number; month: number; currency: Currency; view: DonutView;
 
 /**
  * A month: «Траты» — the spending's ring, the month against its plan, the categories by section, "Вне плана",
- * «Сбережения»; «План» — the plan's ring and the categories' plans by section, no spending.
+ * «Сбережения»; «План» — the plan's ring and the categories' plans by section, no spending, and the same «Сбережения».
  */
 export default function StatsView({ year, month, currency, view, tapOutside }: Props) {
   const hidden = useHideAmounts();
@@ -68,6 +68,18 @@ export default function StatsView({ year, month, currency, view, tapOutside }: P
   // the current month: a tick on each flexible category's bar where an even pace would be today
   const ym = ymOf(year, month);
   const evenPace = ym === currentYm() ? new Date().getDate() / daysInMonth(ym) : undefined;
+  // «Сбережения»: the same in «Траты» and «План»
+  const savingsPart = monthSavings({
+    stats,
+    ym,
+    hidden,
+    savings,
+    openTransactions,
+    openLess: () => setLessOpen(true),
+    openSubs: setSubsOpen,
+    openFund: setFundSheet,
+    openBudget: plan.openBudget,
+  });
   const rowOf = categoryRowOf({
     stats,
     ym,
@@ -113,10 +125,9 @@ export default function StatsView({ year, month, currency, view, tapOutside }: P
         {view === 'plan' ? (
           <>
             {plannedAll > 0 ? null : <NoPlan onBudget={plan.openBudget} />}
-            {planList(plan, ym, currency, {
-              subs: (i) => setSubsOpen({ id: i.category_id, name: i.name, emoji: i.emoji }),
-              fund: (i) => setFundSheet({ id: i.category_id, label: `${i.emoji || ''} ${i.name}`.trim() }),
-            })}
+            {planList(plan, ym, currency, savingsPart, (i) =>
+              setSubsOpen({ id: i.category_id, name: i.name, emoji: i.emoji }),
+            )}
           </>
         ) : (
           <>
@@ -138,17 +149,7 @@ export default function StatsView({ year, month, currency, view, tapOutside }: P
             {unplannedSection(stats, split, share, rowOf, hidden, plan.shareBase(plannedAll))}
 
             {/* savings after the spending: during the month what is spent is what is looked at */}
-            {monthSavings({
-              stats,
-              ym,
-              hidden,
-              savings,
-              openTransactions,
-              openLess: () => setLessOpen(true),
-              openSubs: setSubsOpen,
-              openFund: setFundSheet,
-              openBudget: plan.openBudget,
-            })}
+            {savingsPart}
             {monthTail({ stats, ym, hidden, savings: savings.section, openTransactions, openFund: setFundSheet })}
           </>
         )}

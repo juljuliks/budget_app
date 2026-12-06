@@ -19,7 +19,7 @@ export async function listPlan(ym: string, to?: Currency): Promise<PlanItem[]> {
     Omit<PlanItem, 'pinned' | 'converted_minor' | 'currency'> & { pinned: number; currency: string }
   >(
     `SELECT p.category_id, c.name, c.emoji, c.system, c.recurring = 1 AS recurring, coalesce(c.system = 'subs', 0) AS by_merchant, c.type_id, ct.name AS type_name, p.limit_minor, p.currency, p.kind, p.norm_period, p.pinned,
-        p.until, CASE WHEN p.kind = 'fixed' THEN p.every END AS every, p.weekdays, p.unit_minor,
+        p.until, CASE WHEN p.kind = 'fixed' THEN p.every END AS every, p.weekdays, p.unit_minor, p.days,
         (SELECT q.limit_minor FROM plan_items q WHERE q.ym = ? AND q.category_id = p.category_id) AS previous_minor
       FROM plan_items p
       JOIN categories c ON c.id = p.category_id

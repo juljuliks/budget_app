@@ -92,7 +92,7 @@ export async function scheduleMonthReports(now = new Date()) {
           ? `Потрачено ${money(r.spent)}`
           : r.saved < 0
             ? `Бюджет превышен на ${saved(-r.saved)}`
-            : `Отложено ${saved(r.saved)} (≈ ${saved(yearly(r.saved))} за год)${r.couldSaveMore > 0 ? `. Могли ещё ${money(r.couldSaveMore)}` : ''}`;
+            : `Отложено ${saved(r.saved)} (≈ ${saved(yearly(Math.max(0, r.average?.saved ?? r.saved)))} за год)${r.couldSaveMore > 0 ? `. Могли ещё ${money(r.couldSaveMore)}` : ''}`;
       await notifee.createTriggerNotification(
         {
           // one per month: re-scheduling replaces it

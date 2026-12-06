@@ -12,7 +12,6 @@ import { Amounts, budgetParts, genOf, inBudgetOf, systemGroupsOf } from './planP
 import type { SpentBy } from './usePlanData';
 import { savingsLess } from './savingsLess';
 
-export type { SystemRow, Tone } from './planParts';
 type Timing = 'past' | 'current' | 'future';
 
 /** "лимит ≈ 46 ₾ в неделю": a flexible item's plan per its spending pattern (the month's plan / days in the month × days). */

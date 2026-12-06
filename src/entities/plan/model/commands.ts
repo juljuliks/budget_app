@@ -62,8 +62,9 @@ export async function saveRegular(
   r: RegularItem,
   currency: Currency,
   takeLocked: boolean | 'all' = false,
+  days?: number | null,
 ) {
-  await setRegularItem(ym, categoryId, r, currency, takeLocked);
+  await setRegularItem(ym, categoryId, r, currency, takeLocked, days);
   if (takeLocked === 'all') await refreshFundItems(ym);
   emitTransactionsChanged();
 }

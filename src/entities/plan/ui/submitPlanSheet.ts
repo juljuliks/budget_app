@@ -25,6 +25,8 @@ type PlanSheetValues = {
   until: string | null;
   every: RegularEvery;
   weekdays: number;
+  /** the days marked in the month's calendar (null — by the schedule) */
+  days?: number | null;
   period: number;
   next: string | null;
   /** a one-off payment's day in the month (optional) */
@@ -118,6 +120,8 @@ export async function submitPlanSheet({
         { every: v.every as 'day' | 'week', weekdays: v.weekdays, unit_minor: minor, until: v.until },
         v.currency,
         takeLocked,
+        // «Настроить» on its category's page: the days marked kept while the schedule is the same
+        noAmount ? undefined : (v.days ?? null),
       );
     }
     // what a new month gets of it is its category's kind (a limit: this amount and «Как тратите»)

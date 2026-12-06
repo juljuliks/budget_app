@@ -7,7 +7,7 @@ import { colors } from '@/shared/theme/theme';
 
 import { formStyles } from '@/shared/theme/formStyles';
 import CurrencyButton from '@/shared/ui/CurrencyButton';
-import { formatWithCurrency, toInputValue } from '@/shared/lib/money';
+import { formatWithCurrency, parseAmountOrZero, toInputValue } from '@/shared/lib/money';
 import TextInputModal from '@/shared/ui/TextInputModal';
 import { useLoadedForm } from '@/shared/ui/form';
 
@@ -51,6 +51,8 @@ export type PlanAmountTarget = {
   every?: Every | null;
   weekdays?: number | null;
   unit_minor?: number | null;
+  /** its days marked in this month's calendar (bit d − 1 for day d); null — by the schedule */
+  days?: number | null;
 };
 
 type Props = {
@@ -110,6 +112,12 @@ export default function PlanAmountModal({
     if (!target) return null;
     if (s.pick) return goSubscriptions(target, d.hasSubs, onLeave ?? onClose, onSaved);
     if (s.counted || fixedRegular) return null;
+    // 0 typed for an item in the plan: out of it, as «Удалить из плана» (a repeating one asks which months)
+    if (onDelete && !setup && amountHere && text.trim() && parseAmountOrZero(text) === 0) {
+      onClose();
+      onDelete();
+      return null;
+    }
     // «Настроить» without the amount: the one it had (a month's: this month's item, else the latest month's)
     const amount = amountHere
       ? text

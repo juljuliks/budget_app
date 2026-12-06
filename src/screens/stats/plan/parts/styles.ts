@@ -1,7 +1,6 @@
 // The plan screen's look, one for all its parts.
 import { StyleSheet } from 'react-native';
 import { chart, colors } from '@/shared/theme/theme';
-import type { Tone } from '../model/planView';
 import { BAR_HEIGHT, LOCK_BADGE, RING_LOCKED } from './palette';
 import { font, layout, radius, space, weight } from '@/shared/theme/tokens';
 
@@ -91,10 +90,7 @@ export const styles = StyleSheet.create({
   },
   note: { fontSize: font.caption, color: colors.muted, marginTop: space[8] },
   overText: { color: colors.warn },
-  savingsValue: { color: RING_LOCKED },
-  lockedValue: { color: RING_LOCKED },
   lockedPart: { backgroundColor: RING_LOCKED, alignItems: 'center', justifyContent: 'center' },
-  freeValue: { color: colors.income },
   // "Что значат значки" under every section
   iconsLink: {
     flexDirection: 'row',
@@ -132,15 +128,3 @@ export const styles = StyleSheet.create({
   amountForeign: { fontSize: font.meta, color: colors.muted },
   amountEmpty: { color: colors.muted },
 });
-
-/** A part's amount colored by its tone. */
-export const toneStyle = (t?: Tone) =>
-  t === 'over'
-    ? styles.overText
-    : t === 'savings'
-      ? styles.savingsValue
-      : t === 'locked'
-        ? styles.lockedValue
-        : t === 'free'
-          ? styles.freeValue
-          : undefined;

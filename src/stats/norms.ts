@@ -137,8 +137,8 @@ export async function loadNorms(range: DayRange, currency: Currency, clipFrom?: 
       const dim = daysInMonth(m);
       // a regular payment within the month: its own days among these, by each time's amount (not a share of the month)
       if (item?.regular) {
-        const { every, weekdays, unit, until } = item.regular;
-        const n = regularDays(m, every, weekdays, until).filter((d) => d >= r.from && d <= r.to).length;
+        const { every, weekdays, unit, until, days: marked } = item.regular;
+        const n = regularDays(m, every, weekdays, until, marked).filter((d) => d >= r.from && d <= r.to).length;
         out.push({ ym: m, days, dim, limit, spentBefore: 0, daysLeft: dim, norm: n * unit, flat: n * unit });
         continue;
       }

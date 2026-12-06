@@ -97,6 +97,7 @@ export async function removeRecurringFrom(
   ]);
   const off = await turnRecurring(categoryId, false, nowYm);
   await db.run('DELETE FROM plan_items WHERE category_id = ? AND ym >= ?', [categoryId, ym]);
+  await db.run('DELETE FROM plan_skips WHERE category_id = ? AND ym >= ?', [categoryId, ym]);
   return { rows, off };
 }
 

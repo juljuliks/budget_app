@@ -14,7 +14,6 @@ import GoodBlock from './ui/GoodBlock';
 import ImproveBlock from './ui/ImproveBlock';
 import ImpulseBlock from './ui/ImpulseBlock';
 import LateFunds from './ui/LateFunds';
-import OutsideBlock from './ui/OutsideBlock';
 import ReportHero from './ui/ReportHero';
 import { PAGE_INSET } from './ui/ReportBlock';
 import { styles as report } from './ui/styles';
@@ -50,6 +49,7 @@ export default function MonthReportPage({ ym }: { ym: string }) {
         },
       },
     } as never);
+  const outside = { currency: r.currency, onPlan: setPlanTarget, onSortOut: toOperations({ category: 'none' }) };
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} testID="month-report">
       {cur.budget ? (
@@ -57,17 +57,8 @@ export default function MonthReportPage({ ym }: { ym: string }) {
       ) : null}
       <ReportHero v={v} onCloseMonth={() => openMonthClose(ym)} />
       <LateFunds late={late} onOpen={openCategory} />
-      {v.limits ? <ImproveBlock v={v} page /> : null}
-      {v.outside ? (
-        <OutsideBlock
-          v={v}
-          currency={r.currency}
-          onPlan={setPlanTarget}
-          onSortOut={toOperations({ category: 'none' })}
-          page
-        />
-      ) : null}
-      {v.good ? <GoodBlock v={v} page /> : null}
+      {v.improve ? <ImproveBlock v={v} open={outside} page /> : null}
+      {v.good ? <GoodBlock v={v} open={outside} page /> : null}
       {r.impulse ? (
         <ImpulseBlock m={r.impulse} money={v.money} onMark={toOperations({ unanswered: true })} page month={ym} />
       ) : null}

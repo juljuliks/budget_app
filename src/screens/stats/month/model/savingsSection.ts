@@ -2,14 +2,14 @@
 // rest is spent by plan (the overspend takes 💰, then 🔒, then the funds' contributions, the farthest due first, then the
 // savings from before); a month over — what its "Итоги" laid out. No React.
 import type { SavingsPlanFact } from '@/db/reportSavings';
-import type { FundForecast, PlanItem } from '@/db/plans';
+import { currentYm, type FundForecast, type PlanItem } from '@/db/plans';
 import { MONTHS_GEN, MONTHS_PREP } from '@/shared/lib/dates';
 import { formatWithCurrency } from '@/shared/lib/money';
 import type { PlanView } from '../../plan/model/planView';
 import { RING_FUNDS, RING_LOCKED, RING_SAVINGS } from '../../plan/parts/palette';
 
 /** `info`: ⓘ — what took it ("Сбережения меньше на …") */
-export type SavingsStatus = { text: string; tone: 'ok' | 'warn' | 'muted'; info?: boolean };
+type SavingsStatus = { text: string; tone: 'ok' | 'warn' | 'muted'; info?: boolean };
 /**
  * a part: as planned and as it goes; `now` null — not known yet ("Итоги" not done). `fund`: a fund's, its progress after
  * the status ("взнос в копилку · 589 из 10 000 ₾ · к …")
@@ -31,7 +31,10 @@ export type SavingsPart = {
 };
 export type SavingsSection = {
   parts: SavingsPart[];
+  /** the parts' plans (💰 — what is left of it) */
   plan: number;
+  /** as planned, 💰 as the plan leaves it: the section's share of the budget (its title, the ring) */
+  planned: number;
   now: number | null;
   /** the month's total budget (in the stats' currency): for showing savings as a share of budget */
   budget: number | null;
@@ -57,7 +60,7 @@ const took = (n: number, money: Money, hidden: boolean, then = ''): SavingsStatu
  * nothing — "В ноябре без взноса: бюджет расписан · с декабря 375 ₾"; part — "взнос меньше · с декабря 128 $".
  * null — all of it.
  */
-export function fundFitStatus(f: PlanItem, ym: string, hidden: boolean): SavingsStatus | null {
+function fundFitStatus(f: PlanItem, ym: string, hidden: boolean): SavingsStatus | null {
   const fit = f.fund?.fit;
   if (!fit) return null;
   const m = (minor: number, cur: string) => (hidden ? '' : formatWithCurrency(minor, cur));
@@ -99,6 +102,8 @@ export function currentSavings(
 ): SavingsSection | null {
   if (!p.shownBudget || p.savingsPlanned <= 0) return null;
   const less = p.less;
+  // a month to come: nothing spent yet, 🔒 is put aside when it starts
+  const coming = !!ym && ym > currentYm();
   const parts: SavingsPart[] = [];
   if (p.locked > 0) {
     const now = less ? less.locked.now : p.locked;
@@ -109,7 +114,9 @@ export function currentSavings(
       plan: p.locked,
       now,
       status:
-        now < p.locked ? took(p.locked - now, money, hidden) : { text: '✓ отложено в начале месяца', tone: 'muted' },
+        now < p.locked
+          ? took(p.locked - now, money, hidden)
+          : { text: coming ? 'отложится в начале месяца' : '✓ отложено в начале месяца', tone: 'muted' },
     });
   }
   const funds = [...p.funds].sort(byDue);
@@ -159,29 +166,29 @@ export function currentSavings(
       status: { text: `${of}копим: ${s.subs?.saving_names.join(', ') ?? ''}${hidden ? '' : own}`, tone: 'muted' },
     });
   }
-  const free = Math.max(0, p.free ?? 0);
-  if (free > 0) {
-    const now = less ? less.free.now : free;
+  // 💰 is what is left: the overspend takes it first, and that is no overspend of it — just less saved
+  const plannedFree = Math.max(0, p.free ?? 0);
+  const free = less ? Math.max(0, less.free.now) : plannedFree;
+  if (plannedFree > 0) {
     parts.push({
       key: 'floating',
       name: '💰 Сэкономлено',
       color: RING_SAVINGS,
       plan: free,
-      now,
-      status:
-        now < free
-          ? took(free - now, money, hidden)
-          : { text: 'не запланировано — решите в итогах месяца', tone: 'muted' },
+      now: free,
+      status: { text: 'не запланировано — решите в итогах месяца', tone: 'muted' },
     });
   }
+  if (!parts.length) return null;
   const plan = parts.reduce((a, x) => a + x.plan, 0);
   return {
     parts,
     plan,
+    planned: plan - free + plannedFree,
     now: parts.reduce((a, x) => a + (x.now ?? 0), 0),
     past: less?.past ?? 0,
     budget: p.shownBudget,
-    caption: 'К концу месяца, если дальше тратить по плану',
+    caption: coming ? null : 'К концу месяца, если дальше тратить по плану',
     closeYm: null,
   };
 }
@@ -221,16 +228,28 @@ export function pastSavings(
       status: status(x.plan, x.fact),
     });
   }
-  // the leftover moved to the next month (or kept as is) isn't savings
+  // the leftover moved to the next month (or kept as is) isn't savings; 💰 is what was left — never "меньше плана"
+  let plan = f.plan;
   if (f.rest && (f.rest.choice === null || f.rest.choice === 'savings')) {
+    const left = f.rest.fact ?? f.rest.plan;
+    plan += left - f.rest.plan;
     parts.push({
       key: 'floating',
       name: '💰 Сэкономлено',
       color: RING_SAVINGS,
-      plan: f.rest.plan,
+      plan: left,
       now: f.rest.fact,
-      status: status(f.rest.plan, f.rest.fact),
+      status: status(left, f.rest.fact),
     });
   }
-  return { parts, plan: f.plan, now: f.fact, past: 0, budget: null, caption: null, closeYm: f.closed ? null : ym };
+  return {
+    parts,
+    plan,
+    planned: f.plan,
+    now: f.fact,
+    past: 0,
+    budget: null,
+    caption: null,
+    closeYm: f.closed ? null : ym,
+  };
 }

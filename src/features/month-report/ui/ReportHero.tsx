@@ -65,10 +65,11 @@ export default function ReportHero({ v, onCloseMonth }: { v: ReportView; onClose
       <Masked style={styles.heroValue}>{v.savedMoney(fact ?? r.saved)}</Masked>
       {fact !== null ? (
         <Text style={styles.caption}>
-          по плану <Masked style={styles.caption}>{v.savedMoney(pf!.plan)}</Masked> · ≈{' '}
-          <Masked style={styles.caption}>{v.savedPerYear(fact)}</Masked> за год в таком темпе
+          по плану <Masked style={styles.caption}>{v.savedMoney(pf!.plan)}</Masked>
         </Text>
-      ) : r.average ? (
+      ) : null}
+      {/* a year: the latest months' average × 12 (one month alone — "в таком темпе") */}
+      {r.average ? (
         <YearInfo info={v.averageInfo()}>
           ≈ <Masked style={styles.caption}>{v.savedPerYear(r.average.saved)}</Masked> за год
           {r.average.months.length > 1 ? ` · в среднем за ${r.average.months.length} мес.` : ' в таком темпе'}

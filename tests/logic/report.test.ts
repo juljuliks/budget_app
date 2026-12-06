@@ -73,6 +73,11 @@ test('the year estimate averages the latest months with a budget and data; a lat
   const r = await monthReport('2026-09', 'GEL');
   expect(r.average!.months.map((m) => m.ym)).toEqual(['2026-09', '2026-08']);
   expect(r.average!.saved).toBe(70000); // (80 000 + 60 000) / 2
+  // «Что можно улучшить» / «Что уже хорошо» average the same months
+  expect(r.estimate.map((m) => [m.ym, m.saved])).toEqual([
+    ['2026-09', 80000],
+    ['2026-08', 60000],
+  ]);
   expect(r.previousSaved).toBe(60000);
   const aug = await monthReport('2026-08', 'GEL');
   expect(aug.previousSaved).toBeNull(); // July has too few operations to compare with

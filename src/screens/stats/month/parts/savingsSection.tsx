@@ -106,7 +106,14 @@ function Part({
         <Text style={styles.rowName} numberOfLines={1}>
           {x.name}
         </Text>
-        {nowOfPlan(x.now, x.plan, currency)}
+        {/* 💰 is what is left: its amount alone, no plan to fall short of */}
+        {x.key === 'floating' ? (
+          <MaskedTotal style={styles.rowAmount} hiddenText="">
+            {formatWithCurrency(Math.max(0, x.now ?? 0), currency)}
+          </MaskedTotal>
+        ) : (
+          nowOfPlan(x.now, x.plan, currency)
+        )}
       </View>
       {x.plan > 0 && x.now !== null ? (
         <Meter ratio={Math.max(0, x.now) / x.plan} height={6} color={x.late ? colors.warn : x.color} />
@@ -165,7 +172,7 @@ export function savingsSection(s: SavingsSection | null, currency: string, open:
         'Сбережения',
         savingsHeaderTotal(s.now, s.plan, currency),
         undefined,
-        s.budget ? `${formatPercent(s.plan, s.budget)} бюджета` : undefined,
+        s.budget ? `${formatPercent(s.planned, s.budget)} бюджета` : undefined,
       )}
       <View>
         {s.caption ? <Text style={styles.savingsCaption}>{s.caption}</Text> : null}

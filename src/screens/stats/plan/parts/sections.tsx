@@ -7,9 +7,8 @@ import type { PlanItem } from '@/db/plans';
 import { SectionHeader } from '@/shared/ui/StickyScrollView';
 import { formStyles } from '@/shared/theme/formStyles';
 import { percentOf, PlanView } from '../model/planView';
-import { FundItemRow } from './FundItemRow';
 import { RecurringItemRow } from './RecurringItemRow';
-import { PlanItemRow, SystemRowView } from './PlanItemRow';
+import { PlanItemRow } from './PlanItemRow';
 import { styles } from './styles';
 
 const header = (title: string, total: React.ReactNode) => (
@@ -72,40 +71,4 @@ export function itemSections(p: PlanView, { ym, currency, hidden, toShown, onOpe
       </View>
     </React.Fragment>
   ));
-}
-
-/**
- * «Сбережения» in the plan: «🔒 Отложено сразу» (the settings' % of the budget; a tap — the budget) and the funds
- * (копилки), each with its goal and the month's contribution (a tap — the fund).
- */
-export function fundSection(
-  p: PlanView,
-  hidden: boolean,
-  open: { budget: () => void; fund: (item: PlanItem) => void },
-) {
-  const locked = p.systemGroups.find((g) => g.title === 'Сбережения')?.rows.find((r) => r.key === 'locked');
-  if (!p.funds.length && !locked) return null;
-  const sum = (locked?.value ?? 0) + p.funds.reduce((a, i) => a + (i.converted_minor ?? 0), 0);
-  return (
-    <React.Fragment key="funds">
-      {header(
-        'Сбережения',
-        <Text style={styles.groupTotal}>
-          {hidden && p.shownBudget ? null : p.money(sum)}
-          {p.shownBudget && sum ? (
-            <Text style={styles.groupShare}>
-              {hidden ? '' : ' · '}
-              {percentOf(sum, p.shownBudget)}
-            </Text>
-          ) : null}
-        </Text>,
-      )}
-      <View>
-        {locked ? <SystemRowView p={p} r={locked} hidden={hidden} onOpen={open.budget} /> : null}
-        {p.funds.map((item) => (
-          <FundItemRow key={item.category_id} p={p} item={item} hidden={hidden} onOpen={() => open.fund(item)} />
-        ))}
-      </View>
-    </React.Fragment>
-  );
 }

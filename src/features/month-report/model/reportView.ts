@@ -29,36 +29,50 @@ export function reportView(r: MonthReport, currency: Currency) {
     put !== null && r.previousSaved !== null ? Math.round(Math.max(0, put) - Math.max(0, r.previousSaved)) : 0;
   const better = Math.max(0, diff);
   const worse = Math.max(0, -diff);
-  // each block's amounts this month; the header shows them together × 12, its ⓘ lists them
+  // each block's amounts this month, its ⓘ lists them; the header — a year of them: their average over the latest months
+  // with data × 12 (what goes past the plan again; "взято из отложенного", "меньше / больше, чем месяцем раньше" are
+  // consequences, not counted; payments not paid may be just late — not counted either)
   const badParts = (
     [
-      // "взято из отложенного" is a consequence of these, not added to them
       ['перерасход лимитов', r.overLimitsTotal],
       ['вне плана сверх доли', r.unplannedOver],
-      ['меньше, чем месяцем раньше', worse],
     ] as Part[]
   ).filter(([, v]) => v > 0);
-  const goodParts = (
-    [
-      ['сэкономлено в плане', r.savedInPlan],
-      ['больше, чем месяцем раньше', better],
-    ] as Part[]
-  ).filter(([, v]) => v > 0);
+  const goodParts = ([['сэкономлено в плане', r.savedInPlan]] as Part[]).filter(([, v]) => v > 0);
   const badMonth = badParts.reduce((a, [, v]) => a + v, 0);
   const goodMonth = goodParts.reduce((a, [, v]) => a + v, 0);
-  /** "Перерасход лимитов 150 ₾ + вне плана сверх доли 400 ₾ = 550 ₾ за месяц; × 12 = 6 600 ₾." */
-  const yearInfo = (parts: Part[], sign: string, tail: string) => {
+  const avg = (key: 'bad' | 'good') => r.estimate.reduce((a, m) => a + m[key], 0) / Math.max(1, r.estimate.length);
+  const badAvg = avg('bad');
+  const goodAvg = avg('good');
+  /**
+   * "Перерасход лимитов 150 ₾ + вне плана сверх доли 400 ₾ = 550 ₾ за месяц. В среднем за 3 мес. (октябрь 550 ₾,
+   * сентябрь 300 ₾, август 400 ₾) — 417 ₾ в месяц; × 12 ≈ 5 000 ₾."
+   */
+  const yearInfo = (parts: Part[], key: 'bad' | 'good', sign: string, tail: string) => {
     const total = parts.reduce((a, [, v]) => a + v, 0);
     const list = parts.map(([l, v]) => `${l} ${money(v)}`).join(' + ');
-    return `${list.charAt(0).toUpperCase()}${list.slice(1)}${parts.length > 1 ? ` = ${money(total)}` : ''} за месяц; × 12 = ${sign}${perYear(total)}. ${tail}`;
+    const month = `${list.charAt(0).toUpperCase()}${list.slice(1)}${parts.length > 1 ? ` = ${money(total)}` : ''} за месяц`;
+    const m = r.estimate;
+    const a = avg(key);
+    const average =
+      m.length > 1
+        ? `. В среднем за ${m.length} мес. (${m.map((x) => `${reportTitle(x.ym).split(' ')[0].toLowerCase()} ${money(x[key])}`).join(', ')}) — ${formatWithCurrency(Math.round(a / 100) * 100, r.currency ?? currency)} в месяц; × 12 ≈ ${sign}${perYear(a)}`
+        : `; × 12 ≈ ${sign}${perYear(a)}`;
+    return `${month}${average}. ${tail}`;
   };
-  const improve =
-    badMonth > 0 || r.lockedTouched > 0 || r.review || r.uncategorizedCount > 0 || r.unpaid.length > 0 || worse > 0;
+  // «Что можно улучшить»: the limits overspent and the spending outside the plan past its share in one story, with what
+  // else kept money from being put aside; «Что уже хорошо»: what saved it — the spending outside the plan within its
+  // share and the payments not paid there too
+  const improve = badMonth > 0 || r.lockedTouched > 0 || r.uncategorizedCount > 0 || worse > 0;
+  const within = r.unplannedSpent > 0 && r.unplannedOver === 0;
+  const unpaid = r.unpaid.reduce((a, c) => a + c.limit, 0);
   const good =
     goodMonth > 0 ||
+    better > 0 ||
+    unpaid > 0 ||
+    within ||
     (r.locked > 0 && r.lockedTouched === 0) ||
-    (r.saved !== null && r.overLimits.length === 0) ||
-    (r.unplannedSpent > 0 && r.unplannedOver === 0 && !r.review);
+    (r.saved !== null && r.overLimits.length === 0);
   // what "вне плана" means here
   const unplannedInfo =
     `Вне плана — траты в категориях без суммы в плане и без категории (переводы тоже): ${money(r.unplannedSpent)}. ` +
@@ -81,15 +95,6 @@ export function reportView(r: MonthReport, currency: Currency) {
       'месяцев с бюджетом и полными данными (операции с первой половины месяца): один удачный или неудачный месяц меньше качает оценку.'
     );
   };
-  // the stories: a screen without anything to say is left out
-  const outside =
-    r.unplannedOver > 0 ||
-    r.review ||
-    r.uncategorizedCount > 0 ||
-    r.unpaid.length > 0 ||
-    r.lockedTouched > 0 ||
-    worse > 0 ||
-    (r.saved !== null && r.couldSaveMore > 0);
   // «12% бюджета · цель 15%», «8% дохода»: what was put aside of them
   const ofBudget =
     put !== null && put > 0 && r.budget
@@ -102,8 +107,8 @@ export function reportView(r: MonthReport, currency: Currency) {
   const savedMoney = (v: number) => formatWithCurrency(Math.round(inBudget(v)), savedCurrency);
   const savedPerYear = (v: number) => formatWithCurrency(Math.round(yearly(inBudget(v)) / 100) * 100, savedCurrency);
   return {
-    limits: r.overLimitsTotal > 0,
-    outside,
+    within,
+    unpaid,
     ofBudget,
     ofIncome,
     savedMoney,
@@ -117,6 +122,8 @@ export function reportView(r: MonthReport, currency: Currency) {
     goodParts,
     badMonth,
     goodMonth,
+    badAvg,
+    goodAvg,
     yearInfo,
     improve,
     good,

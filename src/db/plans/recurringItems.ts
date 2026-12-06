@@ -150,8 +150,9 @@ export async function refreshRecurringItem(ym: string, nowYm = currentYm()): Pro
     `SELECT c.id, (SELECT p.kind FROM plan_items p WHERE p.ym = ? AND p.category_id = c.id) AS kind,
         EXISTS (SELECT 1 FROM recurring_payments s WHERE s.category_id = c.id AND s.deleted_at IS NULL AND s.since_ym <= ?) AS any,
         EXISTS (SELECT 1 FROM recurring_payments s WHERE s.category_id = c.id AND s.deleted_at IS NULL AND s.due IS NOT NULL) AS dated
-      FROM categories c WHERE c.recurring = 1 AND c.deleted_at IS NULL`,
-    [ym, ym],
+      FROM categories c WHERE c.recurring = 1 AND c.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM plan_skips k WHERE k.ym = ? AND k.category_id = c.id)`,
+    [ym, ym, ym],
   );
   for (const r of cats) {
     // an amount by hand stays until a payment has a day (once counted, it's counted on — 0 with none left); no item and

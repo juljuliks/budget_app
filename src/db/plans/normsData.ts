@@ -14,7 +14,7 @@ export type NormPlanItem = {
   limit: number;
   kind: PlanKind;
   rhythm: NormPeriod;
-  regular?: { every: Every; weekdays: number; unit: number; until: string | null };
+  regular?: { every: Every; weekdays: number; unit: number; until: string | null; days?: number | null };
 };
 
 export type NormsData = {
@@ -67,13 +67,14 @@ export async function normsData(months: string[], currency: Currency, nowYm = cu
           weekdays: number | null;
           unit_minor: number | null;
           until: string | null;
+          days: number | null;
         }>(
           `SELECT p.ym, p.category_id, c.name, c.emoji, p.limit_minor, p.currency,
       -- a regular payment within the month: a limit of its rhythm (every day — the amount each day; every week — the
       -- month's by its days), not a one-off payment of the whole month
       CASE WHEN p.kind = 'subs' THEN 'fixed' WHEN p.kind = 'fixed' AND p.every IS NOT NULL THEN 'limit' ELSE p.kind END AS kind,
       CASE WHEN p.kind = 'fixed' AND p.every IS NOT NULL THEN p.every ELSE p.norm_period END AS norm_period,
-      CASE WHEN p.kind = 'fixed' THEN p.every END AS every, p.weekdays, p.unit_minor, p.until
+      CASE WHEN p.kind = 'fixed' THEN p.every END AS every, p.weekdays, p.unit_minor, p.until, p.days
       FROM plan_items p JOIN categories c ON c.id = p.category_id
       WHERE p.ym IN (${placeholders(read.length)}) ORDER BY c.id`,
           read,
@@ -98,7 +99,15 @@ export async function normsData(months: string[], currency: Currency, nowYm = cu
         kind: r.kind ?? 'limit',
         rhythm: asNorm(r.norm_period),
         ...(r.every && unit !== null
-          ? { regular: { every: r.every, weekdays: r.every === 'day' ? 127 : (r.weekdays ?? 0), unit, until: r.until } }
+          ? {
+              regular: {
+                every: r.every,
+                weekdays: r.every === 'day' ? 127 : (r.weekdays ?? 0),
+                unit,
+                until: r.until,
+                days: r.days,
+              },
+            }
           : {}),
       });
     }

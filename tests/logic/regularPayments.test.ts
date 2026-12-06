@@ -3,8 +3,18 @@
 // calendar only; "Подписки" of a category turned on and off.
 jest.mock('../../src/shared/navigation/navigation', () => ({ navigateWhenReady: jest.fn() }));
 
-import { addPlanItem, listPlan, setPlanAmount, setPlanPinned, setRegularItem, timesInMonth } from '../../src/db/plans';
+import {
+  addPlanItem,
+  daysBits,
+  listPlan,
+  markedDays,
+  setPlanAmount,
+  setPlanPinned,
+  setRegularItem,
+  timesInMonth,
+} from '../../src/db/plans';
 import { monthCharges, nextCharge, paymentDays, savingFor } from '../../src/db/recurring';
+import { regularNote } from '../../src/screens/stats/plan/model/regularNote';
 import { freshDb } from '../helpers';
 
 beforeEach(() => freshDb());
@@ -24,6 +34,45 @@ describe('the times in a month', () => {
     expect(timesInMonth('2026-10', 'week', MON, '2026-10-15')).toBe(2);
     expect(timesInMonth('2026-10', 'day', 0, '2026-10-15')).toBe(15);
     expect(timesInMonth('2026-10', 'day', 0, '2026-09-30')).toBe(0);
+  });
+});
+
+describe('the days marked in the calendar («Отметить в календаре»)', () => {
+  test('instead of the schedule: those days only, none after the end; the bits and the days back and forth', () => {
+    const marked = daysBits(['2026-10-03', '2026-10-10', '2026-10-31']);
+    expect(markedDays('2026-10', marked)).toEqual(['2026-10-03', '2026-10-10', '2026-10-31']);
+    expect(timesInMonth('2026-10', 'week', MON, null, marked)).toBe(3);
+    expect(timesInMonth('2026-10', 'day', 0, '2026-10-15', marked)).toBe(2);
+    expect(timesInMonth('2026-10', 'day', 0, null, 0)).toBe(0);
+  });
+
+  test('in the plan: «по календарю», the times by the amount, the next of the days marked', () => {
+    const item = { every: 'week' as const, weekdays: MON, unit_minor: 2000, until: null, currency: 'GEL' as const };
+    const days = daysBits(['2026-10-03', '2026-10-17', '2026-10-20']);
+    expect(regularNote({ ...item, days }, '2026-10', '2026-10-15')).toBe('по календарю · 3 × 20\u00a0₾ · 17 окт');
+    expect(regularNote(item, '2026-10', '2026-10-15')).toBe('пн · 4 × 20\u00a0₾ · 19 окт');
+  });
+
+  test("that month's only: the next ones by the schedule; kept while the schedule is the same, an earlier month changed too", async () => {
+    const M1 = '2099-01',
+      M2 = '2099-02';
+    const daily = (unit: number) => ({ every: 'day' as const, weekdays: 0, unit_minor: unit, until: null });
+    const item = async (ym: string) => (await listPlan(ym)).find((i) => i.category_id === 1);
+    await setRegularItem(M1, 1, daily(500), 'GEL');
+    await listPlan(M2);
+    await setRegularItem(M1, 1, daily(500), 'GEL', false, daysBits([`${M1}-02`, `${M1}-09`, `${M1}-16`]));
+    expect(await item(M1)).toMatchObject({ limit_minor: 1500, days: daysBits([`${M1}-02`, `${M1}-09`, `${M1}-16`]) });
+    expect(await item(M2)).toMatchObject({ limit_minor: 28 * 500, days: null });
+    // the amount each time changed: the days marked stay
+    await setRegularItem(M1, 1, daily(600), 'GEL');
+    expect(await item(M1)).toMatchObject({ limit_minor: 1800 });
+    // February's own days: January changed after — February keeps them
+    await setRegularItem(M2, 1, daily(600), 'GEL', false, daysBits([`${M2}-01`]));
+    await setRegularItem(M1, 1, daily(700), 'GEL');
+    expect(await item(M2)).toMatchObject({ limit_minor: 700, days: daysBits([`${M2}-01`]) });
+    // another schedule: by it again
+    await setRegularItem(M1, 1, { every: 'week', weekdays: MON, unit_minor: 700, until: null }, 'GEL');
+    expect(await item(M1)).toMatchObject({ days: null, limit_minor: timesInMonth(M1, 'week', MON) * 700 });
   });
 });
 

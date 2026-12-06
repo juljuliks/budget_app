@@ -14,9 +14,12 @@ import {
   openNextMonth,
   openMenu,
   openSettings,
+  longPress,
+  pressAction,
 } from './app';
 import { base, empty, lateFund, planned } from '../e2e/seeds';
 import { getDb } from '../../src/db';
+import { ensureMonthPlan } from '../../src/db/plans';
 import { emitTransactionsChanged } from '../../src/domain/events';
 
 async function openPlan(seed = planned) {
@@ -97,12 +100,15 @@ describe("6.1 the month's budget", () => {
     expect(await screen.findByText('Сохранить')).toBeTruthy();
   });
 
-  test("the stats' «Сбережения»: what the overspend took, ⓘ — the same sheet", async () => {
+  test("the stats' «Сбережения»: the overspend within 💰 — just less saved, no word of it", async () => {
     await openApp(planned);
     await tap('Статистика');
-    expect(await screen.findByText('Перерасход взял 130 ₾ ')).toBeTruthy();
-    await tap('💰 Сэкономлено: что съело сбережения');
-    expect(await screen.findByText('Сбережения меньше на 130 ₾')).toBeTruthy();
+    // 130 past the plan comes out of 💰 240: 110 left, 🔒 as planned
+    const row = await screen.findByLabelText('💰 Сэкономлено');
+    expect(within(row).getByText('110 ₾')).toBeTruthy();
+    expect(within(row).getByText('не запланировано — решите в итогах месяца')).toBeTruthy();
+    expect(screen.queryByText(/^Перерасход взял/)).toBeNull();
+    expect(screen.queryByLabelText(/что съело сбережения/)).toBeNull();
   });
 
   test('less than what is planned with the locked and the share: refused', async () => {
@@ -138,15 +144,16 @@ test("6.3.13 the «План» tab: the categories' plans by section, no spending
   expect(texts()).toEqual(
     expect.arrayContaining(['Без раздела', '🏠 Дом и коммуналка', 'разовый платёж', '👕 Одежда']),
   );
-  // «Сбережения»: 🔒 the settings' 10% of the budget; a tap — the budget
+  // «Сбережения» — the same as in «Траты»: 🔒 the settings' 10% of the budget, 💰 what is left; a long press on 🔒 —
+  // the budget
   expect(texts()).toEqual(
-    expect.arrayContaining(['Сбережения', '🔒 Отложено сразу', 'заблокировано в начале месяца', '300 ₾']),
+    expect.arrayContaining(['🔒 Отложено сразу', '✓ отложено в начале месяца', '💰 Сэкономлено', '110 ₾']),
   );
-  await tap('Изменить: 🔒 Отложено сразу');
+  await longPress('🔒 Отложено сразу');
   expect(await screen.findByText('Бюджет месяца')).toBeTruthy();
   await tap('Отмена');
-  // only the categories' plans: no spending sections («Вне плана · 10% бюджета», «Сбережения · …»), no «Осталось»
-  expect(sectionTitles()).toEqual([]);
+  // only the categories' plans and «Сбережения»: no «Вне плана · 10% бюджета», no «Осталось»
+  expect(sectionTitles()).toEqual(['Сбережения · 18% бюджета']);
   expect(screen.queryByText(/^Осталось/)).toBeNull();
   // «Траты»: the stats again
   await tap('Траты');
@@ -158,13 +165,13 @@ test("6.3.13 the «План» tab: the categories' plans by section, no spending
   expect(await screen.findByText('Удалить из плана')).toBeTruthy();
 });
 
-test("6.3.13 the «План» tab: «Сбережения» — the funds with their goal; a tap — the fund's card", async () => {
+test('6.3.13 the «План» tab: «Сбережения» — the funds as in «Траты»; «План» of a fund — its card', async () => {
   await openPlan(lateFund);
   await tap('План');
-  expect(await screen.findByLabelText('Копилка: 👕 Одежда')).toBeTruthy();
-  expect(texts()).toContain('Сбережения');
-  expect(texts().some((t) => / из 4 000 ₾ · /.test(t))).toBe(true);
-  await tap('Копилка: 👕 Одежда');
+  expect(await screen.findByText(/^Сбережения · /)).toBeTruthy();
+  // a fund not making it by its date: said as in «Траты»
+  expect(texts().some((t) => /⚠ (не успевает|бюджет расписан) ›/.test(t))).toBe(true);
+  await pressAction('👕 Одежда', 'План');
   expect(await screen.findByText(/Изменить/)).toBeTruthy();
 });
 
@@ -486,20 +493,58 @@ describe('6.3 the categories in the plan', () => {
     expect(await screen.findByText('Сумма за раз')).toBeTruthy();
     expect(screen.getByDisplayValue('20')).toBeTruthy();
     expect(screen.queryByText('Каждую неделю')).toBeNull();
-    // removed: asked — the payment off, gone from this month on; "Отменить" — back
+    // removed: asked — this month only, or for good: the payment off, gone from this month on; "Отменить" — back
     await tap('Удалить из плана');
     expect(
       await screen.findByText(
-        'У категории регулярный платёж — он выключится, а категория пропадёт из плана с октября. Операции не изменятся.',
+        'Это регулярный платёж. «Совсем» — он выключится и пропадёт из плана с октября; операции не изменятся.',
       ),
     ).toBeTruthy();
-    await tap('Убрать из плана');
+    expect(screen.getByText('Только в этом месяце')).toBeTruthy();
+    await tap('Совсем — выключить платёж');
     expect(await screen.findByText('«👕 Одежда» убрана из плана, регулярный платёж выключен')).toBeTruthy();
     expect(await item('Одежда')).toBeUndefined();
     expect(await (await getDb()).get('SELECT count(*) AS n FROM category_schedules')).toEqual({ n: 0 });
     await tap('Отменить');
     expect(await screen.findByText('«👕 Одежда» снова в плане')).toBeTruthy();
     expect(await item('Одежда')).toMatchObject({ a: 18000 });
+  });
+
+  test("«Отметить в календаре»: the month's days, the schedule's marked; a tap marks or unmarks one — this month's plan only", async () => {
+    await regularSetup('👕 Одежда');
+    await tap('Каждую неделю');
+    await tap('пн');
+    await tap('чт');
+    await tap('Сохранить');
+    expect(await screen.findByText('Сумма за раз')).toBeTruthy();
+    await fireEvent.changeText(screen.getByPlaceholderText('0'), '20');
+    await tap('Отметить в календаре');
+    // Monday the 5th marked, Saturday the 10th not
+    const marked = (day: string) => screen.getByTestId(`mark-${day}`).props.accessibilityState.checked;
+    expect([marked('2026-10-05'), marked('2026-10-10')]).toEqual([true, false]);
+    expect(
+      screen.getByText('Отмеченные дни — только в плане октября; следующие месяцы — по расписанию: пн, чт.'),
+    ).toBeTruthy();
+    await tap('#mark-2026-10-05');
+    await tap('#mark-2026-10-12');
+    await tap('#mark-2026-10-10');
+    expect(await screen.findByText('8 раз в октябре по календарю — 160\u00a0₾')).toBeTruthy();
+    // as the schedule again — by it
+    await tap('Как в расписании');
+    expect(await screen.findByText('9 раз в октябре — 180\u00a0₾')).toBeTruthy();
+    await tap('#mark-2026-10-05');
+    await tap('Сохранить');
+    expect((await screen.findAllByText('План «👕 Одежда» сохранён')).length).toBeGreaterThan(0);
+    const db = await getDb();
+    const row = (ym: string) =>
+      db.get<{ a: number; days: number | null }>(
+        `SELECT p.limit_minor AS a, p.days FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = '${ym}' AND c.name = 'Одежда'`,
+      );
+    expect(await row('2026-10')).toMatchObject({ a: 16000 });
+    expect((await row('2026-10'))!.days).not.toBeNull();
+    // the sheet again: as marked
+    await openPlanOf('👕 Одежда');
+    expect(await screen.findByText('8 раз в октябре по календарю — 160\u00a0₾')).toBeTruthy();
   });
 
   test('a regular payment within the month past what is free and 🔒: asked too — all of 🔒 taken, the plan over its budget', async () => {
@@ -532,7 +577,7 @@ describe('6.3 the categories in the plan', () => {
     // removed — its payment off: what it took from 🔒 is back, ✏️ «Отложить сразу» — the month's % whole
     await openPlanOf('👕 Одежда');
     await tap('Удалить из плана');
-    await tap('Убрать из плана');
+    await tap('Совсем — выключить платёж');
     expect(await screen.findByText('«👕 Одежда» убрана из плана, регулярный платёж выключен')).toBeTruthy();
     await openBudget();
     expect(await screen.findByText('10% · 300 ₾')).toBeTruthy();
@@ -541,16 +586,37 @@ describe('6.3 the categories in the plan', () => {
     ).toEqual({ l: 30000, t: 0 });
   });
 
-  test('removing one not repeated: at once; "Отменить" brings it back as it was', async () => {
+  test('a limit removed: asked — «Совсем»: gone; "Отменить" brings it back as it was', async () => {
     const before = await item('Одежда');
     await openPlanOf('👕 Одежда');
     await tap('Удалить из плана');
+    expect(
+      await screen.findByText('Лимит переходит в следующие месяцы. «Совсем» — его не будет и в них.'),
+    ).toBeTruthy();
+    await tap('Совсем');
     expect(await screen.findByText('«👕 Одежда» убрана из плана')).toBeTruthy();
     expect(await item('Одежда')).toBeUndefined();
     await tap('Отменить');
     expect(await screen.findByText('«👕 Одежда» снова в плане')).toBeTruthy();
     expect(await item('Одежда')).toEqual(before);
     expect(await screen.findAllByText('👕 Одежда')).toBeTruthy();
+  });
+
+  test('0 for a limit — as «Удалить из плана»: «Только в этом месяце» — out of October, November keeps it; "Отменить"', async () => {
+    const before = await item('Одежда');
+    await openPlanOf('👕 Одежда');
+    await fireEvent.changeText(await screen.findByDisplayValue('400'), '0');
+    await tap('Сохранить');
+    expect(await screen.findByText('Убрать «👕 Одежда» из плана?')).toBeTruthy();
+    await tap('Только в этом месяце');
+    expect(await screen.findByText('«👕 Одежда» убрана из плана октября')).toBeTruthy();
+    expect(await item('Одежда')).toBeUndefined();
+    // November, made after it: from what October had
+    await ensureMonthPlan('2026-11');
+    expect(await item('Одежда', '2026-11')).toMatchObject({ a: 40000 });
+    await tap('Отменить');
+    expect(await screen.findByText('«👕 Одежда» снова в плане')).toBeTruthy();
+    expect(await item('Одежда')).toEqual(before);
   });
 
   test('more than is free, 🔒 has it: "Вычесть из сбережений?" — what is short taken from it', async () => {

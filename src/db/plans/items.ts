@@ -41,10 +41,11 @@ export async function getPlanItemBasics(ym: string, categoryId: number) {
     every: string | null;
     weekdays: number | null;
     unit_minor: number | null;
+    days: number | null;
   };
   const db = await getDb();
   const r = await db.get<R>(
-    `SELECT p.limit_minor, p.currency, p.kind, p.norm_period, p.pinned, p.until, c.recurring, coalesce(c.system = 'subs', 0) AS by_merchant, CASE WHEN p.kind = 'fixed' THEN p.every END AS every, p.weekdays, p.unit_minor FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = ? AND p.category_id = ?`,
+    `SELECT p.limit_minor, p.currency, p.kind, p.norm_period, p.pinned, p.until, c.recurring, coalesce(c.system = 'subs', 0) AS by_merchant, CASE WHEN p.kind = 'fixed' THEN p.every END AS every, p.weekdays, p.unit_minor, p.days FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = ? AND p.category_id = ?`,
     [ym, categoryId],
   );
   if (!r) return null;
@@ -60,6 +61,7 @@ export async function getPlanItemBasics(ym: string, categoryId: number) {
     every: r.every as Every | null,
     weekdays: r.weekdays,
     unit_minor: r.unit_minor,
+    days: r.days,
   };
 }
 
@@ -160,7 +162,7 @@ export async function setPlanAmount(
     await t.run(
       `INSERT INTO plan_items (ym, category_id, limit_minor, kind, currency, norm_period) VALUES (?, ?, ?, coalesce(?, 'limit'), ?, coalesce(?, 'day'))
         ON CONFLICT(ym, category_id) DO UPDATE SET limit_minor = excluded.limit_minor, kind = coalesce(?, kind), currency = excluded.currency,
-          norm_period = coalesce(?, norm_period), every = NULL, weekdays = NULL, unit_minor = NULL`,
+          norm_period = coalesce(?, norm_period), every = NULL, weekdays = NULL, unit_minor = NULL, days = NULL`,
       [ym, categoryId, limitMinor, kind ?? null, cur, normPeriod ?? null, kind ?? null, normPeriod ?? null],
     );
     await ownMonth(ym, t);

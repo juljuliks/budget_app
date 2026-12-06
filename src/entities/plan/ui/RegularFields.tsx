@@ -13,7 +13,14 @@ import { space } from '@/shared/theme/tokens';
 
 /** How often: within the month (every day, on weekdays) or every month and rarer (`period` months). */
 export type RegularEvery = 'day' | 'week' | 'month';
-export type RegularForm = RepeatForm & { every: RegularEvery; period: number; weekdays: number; next: string | null };
+export type RegularForm = RepeatForm & {
+  every: RegularEvery;
+  period: number;
+  weekdays: number;
+  next: string | null;
+  /** within the month: the days marked in this month's calendar (bit d − 1 for day d); null — by the schedule */
+  days?: number | null;
+};
 const EVERY: Array<[RegularEvery, number, string]> = [
   ['day', 0, 'Каждый день'],
   ['week', 0, 'Каждую неделю'],

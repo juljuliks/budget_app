@@ -2,7 +2,13 @@
 import { getDb } from '../index';
 import type { Db } from '../types';
 import { currentYm } from './months';
-import { countRegularItems } from './regular';
+import { countRegularItems, markDays } from './regular';
+
+/** what carrying reads of an item (plan_items and plan_skips alike); the days marked in a month's calendar stay there */
+const SKIP_COLUMNS =
+  'ym, category_id, limit_minor, pinned, kind, currency, norm_period, until, every, weekdays, unit_minor';
+/** all of an item's columns (plan_skips has the same) */
+export const PLAN_ITEM_COLUMNS = `${SKIP_COLUMNS}, cap_minor, taken_minor, due, days`;
 
 /**
  * `from`'s items into `to` (those already there are left), by the category's kind: a limit and a regular payment with
@@ -20,15 +26,18 @@ export async function carryItems(db: Db, from: string, to: string, categoryId?: 
       SELECT ?, p.category_id, CASE WHEN (p.pinned = 1 AND NOT (${ended})) OR c.recurring = 1 OR ${repeats} THEN p.limit_minor ELSE 0 END,
         CASE WHEN ${ended} THEN 0 ELSE p.pinned END, p.kind, p.currency, p.norm_period,
         CASE WHEN ${ended} THEN NULL ELSE p.until END, p.every, p.weekdays, p.unit_minor
-      FROM plan_items p JOIN categories c ON c.id = p.category_id
-      WHERE p.ym = ? AND c.deleted_at IS NULL AND p.category_id IS coalesce(?, p.category_id)
+      -- out of that month only («Только в этом месяце»): goes on as it was
+      FROM (SELECT ${SKIP_COLUMNS} FROM plan_items UNION ALL SELECT ${SKIP_COLUMNS} FROM plan_skips) p
+        JOIN categories c ON c.id = p.category_id
+      WHERE p.ym = ? AND c.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM plan_skips k WHERE k.ym = ? AND k.category_id = p.category_id) AND p.category_id IS coalesce(?, p.category_id)
         AND (p.kind != 'fund' OR EXISTS (SELECT 1 FROM funds f WHERE f.category_id = p.category_id AND f.closed_ym IS NULL))
         AND c.plan_kind IS NOT 'oneoff'
         -- a limit or a regular payment by the category's kind: till its end
         AND NOT (${repeats} AND ${ended})
         -- a regular payment within the month goes on only repeated each month (or by the kind), till its end
         AND NOT (p.kind = 'fixed' AND p.every IS NOT NULL AND ((p.pinned = 0 AND NOT ${repeats}) OR ${ended}))`,
-    [to, from, categoryId ?? null],
+    [to, from, to, categoryId ?? null],
   );
   // the regular payments within the month: from their categories' schedules
   await countRegularItems(to, db, categoryId);
@@ -74,9 +83,33 @@ export async function followItem(ym: string, categoryId: number, before: ItemSha
   const after = await itemShape(ym, categoryId, db);
   // a fund's months are its own (setFund, refreshFundItems)
   if (before?.fund || after?.fund || !(before?.repeats || after?.repeats)) return;
-  const later = await db.all<{ ym: string }>('SELECT ym FROM plan_months WHERE ym > ? ORDER BY ym', [ym]);
+  const later = await db.all<{ ym: string; skipped: number }>(
+    `SELECT ym, EXISTS (SELECT 1 FROM plan_skips k WHERE k.ym = m.ym AND k.category_id = ?) AS skipped
+      FROM plan_months m WHERE ym > ? ORDER BY ym`,
+    [categoryId, ym],
+  );
   for (const m of later) {
+    // the days marked in that month's calendar stay its own
+    const marked = (
+      await db.get<{ days: number | null }>('SELECT days FROM plan_items WHERE ym = ? AND category_id = ?', [
+        m.ym,
+        categoryId,
+      ])
+    )?.days;
     await db.run('DELETE FROM plan_items WHERE ym = ? AND category_id = ?', [m.ym, categoryId]);
-    if (after && !after.oneOff) await carryItems(db, ym, m.ym, categoryId);
+    if (!m.skipped) {
+      if (after && !after.oneOff) await carryItems(db, ym, m.ym, categoryId);
+      if (marked != null && after && !after.oneOff) await markDays(m.ym, categoryId, marked, db);
+      continue;
+    }
+    // out of that month only: gone on from here — the skip too; else the row kept is the new one
+    await db.run('DELETE FROM plan_skips WHERE ym = ? AND category_id = ?', [m.ym, categoryId]);
+    if (!after || after.oneOff) continue;
+    await carryItems(db, ym, m.ym, categoryId);
+    await db.run(
+      `INSERT OR REPLACE INTO plan_skips (${PLAN_ITEM_COLUMNS}) SELECT ${PLAN_ITEM_COLUMNS} FROM plan_items WHERE ym = ? AND category_id = ?`,
+      [m.ym, categoryId],
+    );
+    await db.run('DELETE FROM plan_items WHERE ym = ? AND category_id = ?', [m.ym, categoryId]);
   }
 }

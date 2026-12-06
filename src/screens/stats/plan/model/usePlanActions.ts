@@ -2,13 +2,16 @@
 import type { UseFormReturn } from 'react-hook-form';
 import { categoryLabel } from '@/db/categories';
 import {
+  itemRepeats,
   OverBudgetError,
   PlanItem,
   removePlanItem,
   restorePlanItem,
   restoreSchedule,
   setPlanBudget,
+  skipPlanMonth,
   stopSchedule,
+  unskipPlanMonth,
 } from '@/db/plans';
 import { removeRecurringFrom, restoreRecurring, savedInCategory } from '@/db/recurring';
 import { emitTransactionsChanged } from '@/domain/events';
@@ -48,6 +51,30 @@ async function removeRepeating<T>(item: PlanItem, r: Repeating<T>, load: () => v
     });
   } catch (e) {
     console.error(r.failed, e);
+    toastError(SAVE_FAILED);
+  }
+  load();
+}
+
+/** Out of this month's plan only («Только в этом месяце»): the next months keep it; "Отменить" puts it back. */
+async function skipMonth(ym: string, item: PlanItem, load: () => void) {
+  const label = categoryLabel(item);
+  try {
+    await skipPlanMonth(ym, item.category_id);
+    emitTransactionsChanged();
+    toast(`«${label}» убрана из плана ${MONTHS_GEN[Number(ym.slice(5)) - 1]}`, {
+      label: UNDO,
+      onPress: () => {
+        unskipPlanMonth(ym, item.category_id)
+          .then(() => {
+            emitTransactionsChanged();
+            toast(`«${label}» снова в плане`);
+          })
+          .catch(toastFailure('restore skipped plan item', 'Не удалось восстановить'));
+      },
+    });
+  } catch (e) {
+    console.error('skip plan month failed', e);
     toastError(SAVE_FAILED);
   }
   load();
@@ -155,44 +182,31 @@ export function usePlanActions(ym: string, load: () => void) {
       load,
     );
 
-  // a category repeated every month is asked about: removing it also stops it carrying over; one with repeating
-  // payments — they'd count it again next month: they are turned off, it is gone from the next months too
+  // what goes on into the next months (a limit, a regular payment) is asked: this month only, or for good — a regular
+  // payment then turned off (one with repeating payments: they'd count it again next month), gone from the next months
   async function removeItem(item: PlanItem) {
-    if (item.recurring) {
-      const saved = await savedInCategory(item.category_id).catch(() => []);
-      const kept = saved.length
-        ? ` На платежи уже отложено: ${saved.map((x) => `${x.name} — ${formatWithCurrency(x.minor, x.currency)}`).join(', ')} — это уйдёт в сбережения месяца.`
-        : '';
-      sheetAlert(
-        `Убрать «${categoryLabel(item)}» из плана?`,
-        `У категории регулярные платежи — они выключатся, а категория пропадёт из плана с ${MONTHS_GEN[Number(ym.slice(5)) - 1]}. Операции не изменятся.${kept}`,
-        [
-          { text: 'Отмена', style: 'cancel' },
-          {
-            text: 'Убрать из плана',
-            style: 'destructive',
-            onPress: () => removeRecurring(item),
-          },
-        ],
-      );
-      return;
-    }
-    if (item.every) {
-      sheetAlert(
-        `Убрать «${categoryLabel(item)}» из плана?`,
-        `У категории регулярный платёж — он выключится, а категория пропадёт из плана с ${MONTHS_GEN[Number(ym.slice(5)) - 1]}. Операции не изменятся.`,
-        [
-          { text: 'Отмена', style: 'cancel' },
-          {
-            text: 'Убрать из плана',
-            style: 'destructive',
-            onPress: () => removeSchedule(item),
-          },
-        ],
-      );
-      return;
-    }
-    await remove(item);
+    if (!(await itemRepeats(ym, item.category_id).catch(() => false))) return remove(item);
+    const regular = !!item.recurring || !!item.every;
+    const saved = item.recurring ? await savedInCategory(item.category_id).catch(() => []) : [];
+    const kept = saved.length
+      ? ` На платежи уже отложено: ${saved.map((x) => `${x.name} — ${formatWithCurrency(x.minor, x.currency)}`).join(', ')} — это уйдёт в сбережения месяца.`
+      : '';
+    const forGood = item.recurring
+      ? () => removeRecurring(item)
+      : item.every
+        ? () => removeSchedule(item)
+        : () => remove(item);
+    sheetAlert(
+      `Убрать «${categoryLabel(item)}» из плана?`,
+      regular
+        ? `Это регулярный платёж. «Совсем» — он выключится и пропадёт из плана с ${MONTHS_GEN[Number(ym.slice(5)) - 1]}; операции не изменятся.${kept}`
+        : `${item.kind === 'limit' ? 'Лимит' : 'Платёж'} переходит в следующие месяцы. «Совсем» — его не будет и в них.`,
+      [
+        { text: 'Только в этом месяце', onPress: () => skipMonth(ym, item, load) },
+        { text: regular ? 'Совсем — выключить платёж' : 'Совсем', style: 'destructive', onPress: forGood },
+        { text: 'Отмена', style: 'cancel' },
+      ],
+    );
   }
 
   return {

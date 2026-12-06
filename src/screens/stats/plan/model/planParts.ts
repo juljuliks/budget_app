@@ -8,7 +8,7 @@ import { chart } from '@/shared/theme/theme';
 import { RING_DEBT, RING_SAVINGS, RING_UNPLANNED } from '../parts/palette';
 
 /** how a part's amount is colored: over the budget, savings, locked, free */
-export type Tone = 'over' | 'savings' | 'locked' | 'free';
+type Tone = 'over' | 'savings' | 'locked' | 'free';
 export type BudgetPart = {
   key: string;
   label: string;
@@ -23,7 +23,7 @@ export type BudgetPart = {
  * `inBudget`: it in the budget's currency (the one 🔒 is typed in) when the screen shows another
  * — "(300 ₾)" before it.
  */
-export type SystemRow = {
+type SystemRow = {
   key: string;
   name: string;
   note: string;

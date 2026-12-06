@@ -34,11 +34,11 @@ export function donutInput(
     unplanned: { id: UNPLANNED_ID, share: unplanned.share, spent: unplanned.spent, color: colors.faint },
     // in the budget's currency: its shares, as its header says them
     savings:
-      savings?.budget && savings.plan > 0
+      savings?.budget && savings.planned > 0
         ? {
             id: SAVINGS_ID,
-            share: savings.plan / savings.budget,
-            done: (savings.now ?? 0) / savings.plan,
+            share: savings.planned / savings.budget,
+            done: (savings.now ?? 0) / savings.planned,
             color: colors.savingsText,
           }
         : null,

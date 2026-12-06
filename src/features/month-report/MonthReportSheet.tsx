@@ -14,13 +14,12 @@ import LateFunds from './ui/LateFunds';
 import GoodBlock from './ui/GoodBlock';
 import ImproveBlock from './ui/ImproveBlock';
 import ImpulseBlock from './ui/ImpulseBlock';
-import OutsideBlock from './ui/OutsideBlock';
 import ReportHero from './ui/ReportHero';
 import { styles } from './ui/styles';
 
 /**
  * The month's report as stories (sheets.ts → openMonthReport): from the notification, «История», the stats. «Отложено»,
- * «Что можно улучшить», «Вне плана сверх доли», «Что уже хорошо», «Импульсивные покупки» — one without data left out.
+ * «Что можно улучшить» (with «Вне плана сверх доли»), «Что уже хорошо», «Импульсивные покупки» — one without data left out.
  */
 export default function MonthReportSheet({ ym, onClose }: { ym: string | null; onClose: () => void }) {
   const { report: r, late, failed, load } = useMonthReport(ym);
@@ -46,6 +45,7 @@ export default function MonthReportSheet({ ym, onClose }: { ym: string | null; o
     } as never);
   };
 
+  const outside = { currency, onPlan: setPlanTarget, onSortOut: toOperations({ category: 'none' }) };
   const pages =
     !r || !v
       ? []
@@ -61,19 +61,8 @@ export default function MonthReportSheet({ ym, onClose }: { ym: string | null; o
               <ReportHero v={v} onCloseMonth={closeMonth} />
               <LateFunds late={late} onOpen={(id) => leave(() => openCategory(id))} />
             </View>,
-            ...(v.limits ? [<ImproveBlock key="improve" v={v} />] : []),
-            ...(v.outside
-              ? [
-                  <OutsideBlock
-                    key="outside"
-                    v={v}
-                    currency={currency}
-                    onPlan={setPlanTarget}
-                    onSortOut={toOperations({ category: 'none' })}
-                  />,
-                ]
-              : []),
-            ...(v.good ? [<GoodBlock key="good" v={v} />] : []),
+            ...(v.improve ? [<ImproveBlock key="improve" v={v} open={outside} />] : []),
+            ...(v.good ? [<GoodBlock key="good" v={v} open={outside} />] : []),
             ...(r.impulse
               ? [
                   <ImpulseBlock

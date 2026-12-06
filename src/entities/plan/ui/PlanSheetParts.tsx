@@ -25,6 +25,7 @@ export function planFormDefaults(target: PlanAmountTarget): PlanSheetForm {
     until: target.until ?? null,
     every: target.every ?? 'month',
     weekdays: target.weekdays ?? 0,
+    days: target.days ?? null,
     period: 1,
     next: null,
     due: null,

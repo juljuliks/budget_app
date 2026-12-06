@@ -210,4 +210,28 @@ export const STEPS_67_ON: MigrationStep[][] = [
   // 74: «🔒 Отложить сразу» of a month by its % never past it: a % lowered (0 — nothing) after the plan took from 🔒 had
   // what was taken come back to 🔒 later
   [lockedWithinPct],
+  // 75: a repeating item out of one month's plan only («Только в этом месяце»): kept here as it was — the months after
+  // carry it on from here, the regular payments don't count it back; anything put in that month's plan for the category
+  // again ends it
+  [
+    `CREATE TABLE plan_skips (
+      ym TEXT NOT NULL,
+      category_id INTEGER NOT NULL,
+      limit_minor INTEGER NOT NULL DEFAULT 0,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      kind TEXT NOT NULL DEFAULT 'limit',
+      currency TEXT NOT NULL DEFAULT 'GEL',
+      norm_period TEXT NOT NULL DEFAULT 'day',
+      until TEXT, every TEXT, weekdays INTEGER, unit_minor INTEGER, cap_minor INTEGER,
+      taken_minor INTEGER NOT NULL DEFAULT 0, due TEXT,
+      PRIMARY KEY (ym, category_id),
+      FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE CASCADE
+    )`,
+    `CREATE TRIGGER plan_skips_end AFTER INSERT ON plan_items BEGIN
+      DELETE FROM plan_skips WHERE ym = NEW.ym AND category_id = NEW.category_id;
+    END`,
+  ],
+  // 76: a regular payment within the month on the days marked in the month's calendar («Отметить в календаре»): bit d − 1
+  // for day d; null — by its schedule. That month's only: not carried on
+  ['ALTER TABLE plan_items ADD COLUMN days INTEGER', 'ALTER TABLE plan_skips ADD COLUMN days INTEGER'],
 ];

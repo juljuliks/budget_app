@@ -31,7 +31,8 @@ model: haiku
    `hitSlop` — провал `tests/screens/a11y.test.tsx`). Новый компонент или вариант `shared/ui` —
    кадр в каталоге «Компоненты» (`screens/catalog`, debug)
    (ARCHITECTURE.md §1, после страниц и шитов).
-6. Расчёты — в `.ts` (`model/`) с тестом в `tests/logic/`; тексты — в `texts.ts` и по GLOSSARY.md; вид — из темы:
+6. Расчёты — в `.ts` (`model/`) с тестом в `tests/logic/`; чем покрыть новый файл (свой тест или тест экрана) и пороги
+   покрытия — ARCHITECTURE.md «Тесты»; тексты — в `texts.ts` и по GLOSSARY.md; вид — из темы:
    цвета `colors` (`colors.onAccent` для текста на акценте), размеры текста, отступы, радиусы — `shared/theme/tokens.ts`
    (`font.body`, `weight.semibold`, `space[12]`, `radius.md`, круг — `radius.pill`), литералы ловит `app/theme-tokens`; новый цвет текста или фон под ним — пара ≥ 4.5:1 в
    `tests/logic/contrast.test.ts` (`faint` — не для текста); месяцы и дни недели — `shared/lib/dates.ts`, не новая копия.

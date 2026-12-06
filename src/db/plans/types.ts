@@ -40,6 +40,8 @@ export type PlanItem = {
   every: Every | null;
   weekdays: number | null;
   unit_minor: number | null;
+  /** its days marked in this month's calendar (bit d − 1 for day d), not the schedule's; null — by the schedule */
+  days?: number | null;
   /** amount of the same item in the month this plan was carried over from (placeholder hint) */
   previous_minor: number | null;
   /** the category's system kind, null / absent for the user's own */

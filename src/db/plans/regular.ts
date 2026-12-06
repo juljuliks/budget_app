@@ -32,7 +32,8 @@ export async function categorySchedule(categoryId: number, db?: Db): Promise<Cat
 
 /**
  * The category's regular payment within the month set (its schedule), its item in `ym` counted from it, and in the
- * coming months planned already; throws OverBudgetError past the budget, as setPlanAmount (`takeLocked` too).
+ * coming months planned already; throws OverBudgetError past the budget, as setPlanAmount (`takeLocked` too). `days` —
+ * the ones marked in `ym`'s calendar (null — by the schedule); not given — those marked kept while the schedule is the same.
  */
 export async function setRegularItem(
   ym: string,
@@ -40,13 +41,27 @@ export async function setRegularItem(
   r: RegularItem,
   currency: Currency,
   takeLocked: boolean | 'all' = false,
+  days?: number | null,
 ): Promise<void> {
   const db = await getDb();
   const before = await itemShape(ym, categoryId, db);
+  const was = await db.get<{ every: string | null; weekdays: number | null; days: number | null }>(
+    'SELECT every, weekdays, days FROM plan_items WHERE ym = ? AND category_id = ?',
+    [ym, categoryId],
+  );
+  const same = !!was && was.every === r.every && (r.every !== 'week' || was.weekdays === r.weekdays);
+  const marked = days !== undefined ? days : same ? was.days : null;
+  // the months after with days of their own marked: kept while the schedule is the same (the writes below carry anew)
+  const ahead = same
+    ? await db.all<{ ym: string; days: number }>(
+        'SELECT ym, days FROM plan_items WHERE category_id = ? AND ym > ? AND days IS NOT NULL',
+        [categoryId, ym],
+      )
+    : [];
   await setPlanAmount(
     ym,
     categoryId,
-    r.unit_minor * timesInMonth(ym, r.every, r.weekdays, r.until),
+    r.unit_minor * timesInMonth(ym, r.every, r.weekdays, r.until, marked),
     'fixed',
     currency,
     undefined,
@@ -59,11 +74,27 @@ export async function setRegularItem(
     [categoryId, r.every, r.every === 'week' ? r.weekdays : null, r.unit_minor, currency, r.until],
   );
   await db.run(
-    'UPDATE plan_items SET every = ?, weekdays = ?, unit_minor = ?, until = ?, pinned = 1 WHERE ym = ? AND category_id = ?',
-    [r.every, r.every === 'week' ? r.weekdays : null, r.unit_minor, r.until, ym, categoryId],
+    'UPDATE plan_items SET every = ?, weekdays = ?, unit_minor = ?, until = ?, days = ?, pinned = 1 WHERE ym = ? AND category_id = ?',
+    [r.every, r.every === 'week' ? r.weekdays : null, r.unit_minor, r.until, marked ?? null, ym, categoryId],
   );
   await kindFromItem(ym, categoryId, db);
   await followItem(ym, categoryId, before, db);
+  for (const m of ahead) await markDays(m.ym, categoryId, m.days, db);
+}
+
+/** A regular payment within the month on `days` of `ym` (bit d − 1 for day d; null — by its schedule): its amount counted again. */
+export async function markDays(ym: string, categoryId: number, days: number | null, db: Db): Promise<void> {
+  const r = await db.get<{ every: Every; weekdays: number | null; unit_minor: number; until: string | null }>(
+    "SELECT every, weekdays, unit_minor, until FROM plan_items WHERE ym = ? AND category_id = ? AND kind = 'fixed' AND every IS NOT NULL",
+    [ym, categoryId],
+  );
+  if (!r) return;
+  await db.run('UPDATE plan_items SET days = ?, limit_minor = ? WHERE ym = ? AND category_id = ?', [
+    days,
+    r.unit_minor * timesInMonth(ym, r.every, r.weekdays ?? 0, r.until, days),
+    ym,
+    categoryId,
+  ]);
 }
 
 /**
@@ -77,9 +108,10 @@ export async function countRegularItems(ym: string, db: Db, categoryId?: number)
       FROM category_schedules s JOIN categories c ON c.id = s.category_id
       WHERE c.deleted_at IS NULL AND c.plan_kind = 'regular' AND (s.until IS NULL OR s.until >= ?)
         AND s.category_id IS coalesce(?, s.category_id)
+        AND NOT EXISTS (SELECT 1 FROM plan_skips k WHERE k.ym = ? AND k.category_id = s.category_id)
       ON CONFLICT(ym, category_id) DO UPDATE SET kind = 'fixed', currency = excluded.currency, every = excluded.every,
         weekdays = excluded.weekdays, unit_minor = excluded.unit_minor, until = excluded.until, pinned = 1`,
-    [ym, `${ym}-01`, categoryId ?? null],
+    [ym, `${ym}-01`, categoryId ?? null, ym],
   );
   const rows = await db.all<{
     category_id: number;
@@ -87,13 +119,14 @@ export async function countRegularItems(ym: string, db: Db, categoryId?: number)
     weekdays: number | null;
     unit_minor: number;
     until: string | null;
+    days: number | null;
   }>(
-    "SELECT category_id, every, weekdays, unit_minor, until FROM plan_items WHERE ym = ? AND kind = 'fixed' AND every IS NOT NULL",
+    "SELECT category_id, every, weekdays, unit_minor, until, days FROM plan_items WHERE ym = ? AND kind = 'fixed' AND every IS NOT NULL",
     [ym],
   );
   for (const r of rows) {
     await db.run('UPDATE plan_items SET limit_minor = ? WHERE ym = ? AND category_id = ?', [
-      r.unit_minor * timesInMonth(ym, r.every, r.weekdays ?? 0, r.until),
+      r.unit_minor * timesInMonth(ym, r.every, r.weekdays ?? 0, r.until, r.days),
       ym,
       r.category_id,
     ]);
@@ -116,6 +149,7 @@ export async function stopSchedule(ym: string, categoryId: number): Promise<Stop
       ym,
     ]);
     await t.run('DELETE FROM plan_items WHERE category_id = ? AND ym >= ?', [categoryId, ym]);
+    await t.run('DELETE FROM plan_skips WHERE category_id = ? AND ym >= ?', [categoryId, ym]);
     await t.run('DELETE FROM category_schedules WHERE category_id = ?', [categoryId]);
     await t.run("UPDATE categories SET plan_kind = NULL WHERE id = ? AND plan_kind = 'regular'", [categoryId]);
     return { schedule, items };

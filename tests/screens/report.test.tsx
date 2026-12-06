@@ -116,7 +116,7 @@ describe('7.1 the report — stories', () => {
   });
 
   test('7.1.2 «Отложено»: what was put aside, a year of it, its share of the budget, the month in numbers, where it came from', async () => {
-    expect(screen.getByText('1 из 4')).toBeTruthy();
+    expect(screen.getByText('1 из 3')).toBeTruthy();
     expect(inReport('В сбережения', 2)).toEqual(['1 150 ₾', '≈ 13 800 ₾ за год в таком темпе']);
     // September: 3 000 ₾ budget, no % of its own (an amount), the settings' 10%
     expect(screen.getByText('38% бюджета · цель 10%')).toBeTruthy();
@@ -127,18 +127,18 @@ describe('7.1 the report — stories', () => {
   });
 
   test('7.1.3 paging: «Дальше ›» / «‹ Назад», the edges too; the screens without data left out; «Готово» on the last closes', async () => {
-    // no «Импульсивные покупки» this month: 4 screens
+    // no «Импульсивные покупки» this month: 3 screens
     await tap('Дальше ›');
-    expect(await screen.findByText('2 из 4')).toBeTruthy();
+    expect(await screen.findByText('2 из 3')).toBeTruthy();
     expect(screen.getByText('Что можно улучшить')).toBeTruthy();
     await tap('‹ Назад');
-    expect(await screen.findByText('1 из 4')).toBeTruthy();
+    expect(await screen.findByText('1 из 3')).toBeTruthy();
     await tap('#story-next-edge');
-    expect(await screen.findByText('2 из 4')).toBeTruthy();
+    expect(await screen.findByText('2 из 3')).toBeTruthy();
     await tap('#story-back-edge');
-    expect(await screen.findByText('1 из 4')).toBeTruthy();
+    expect(await screen.findByText('1 из 3')).toBeTruthy();
     await toStory('Что уже хорошо');
-    expect(screen.getByText('4 из 4')).toBeTruthy();
+    expect(screen.getByText('3 из 3')).toBeTruthy();
     expect(screen.queryByText('Импульсивные покупки')).toBeNull();
     await tap('Готово');
     await waitFor(() => expect(screen.queryByText('Отчёт · Сентябрь 2026')).toBeNull());
@@ -149,8 +149,8 @@ describe('7.1 the report — stories', () => {
     expect(after('Что можно улучшить', 1)).toEqual(['≈ −3 000 ₾ в год']);
     expect(after('☕️ Кафе и рестораны', 2)).toEqual(['план 300 ₾, факт 350 ₾', '−50 ₾']);
     expect(screen.getByText('Синим — план, оранжевым — сверх плана.')).toBeTruthy();
-    await tap('Дальше ›');
-    expect(await screen.findByText('Потрачено 200 ₾, доли на это нет · 11% всех трат')).toBeTruthy();
+    // «Вне плана сверх доли» — in the same story
+    expect(screen.getByText('Потрачено 200 ₾, доли на это нет · 11% всех трат')).toBeTruthy();
     expect(after('🚕 Такси', 3)).toEqual(['без плана', '−200 ₾', '＋ В план']);
     expect(screen.getByText('Без перерасхода отложили бы 1 400 ₾')).toBeTruthy();
   });
@@ -180,7 +180,7 @@ describe('7.1 the report — stories', () => {
     await tap('≈ −3 000 ₾ в год');
     expect(await screen.findByText('Как посчитано')).toBeTruthy();
     expect(
-      screen.getByText(/^Перерасход лимитов 50 ₾ \+ вне плана сверх доли 200 ₾ = 250 ₾ за месяц; × 12 = −3 000 ₾\./),
+      screen.getByText(/^Перерасход лимитов 50 ₾ \+ вне плана сверх доли 200 ₾ = 250 ₾ за месяц; × 12 ≈ −3 000 ₾\./),
     ).toBeTruthy();
   });
 

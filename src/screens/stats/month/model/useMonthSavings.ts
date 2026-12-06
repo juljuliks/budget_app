@@ -1,4 +1,4 @@
-// The month stats' «Сбережения»: this month — the plan's data worked out as the plan does (planView); a month over —
+// The month stats' «Сбережения» («Траты» and «План» alike): this month and the coming ones — the plan's data worked out as the plan does (planView); a month over —
 // what its "Итоги" laid out (savingsPlanFact). In the currency of the month's budget. Reloaded with the data and on
 // focus (the "Итоги" sheet may have changed it).
 import { useCallback, useEffect, useState } from 'react';
@@ -52,8 +52,7 @@ export function useMonthSavings(ym: string, shown: Currency, hidden: boolean) {
       view: null,
       currency,
     };
-  if (!data.items || data.loadedCurrency !== currency || ym > currentYm())
-    return { section: null, view: null, currency };
+  if (!data.items || data.loadedCurrency !== currency) return { section: null, view: null, currency };
   const view = planView({ ...data, items: data.items, ym, currency, hidden });
   return { section: currentSavings(view, money, hidden, ym, paymentWords, forecasts), view, currency };
 }

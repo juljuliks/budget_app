@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import type { ReportView } from '../model/reportView';
 import { CategoryLine, Line, YearInfo } from './Lines';
+import OutsideLines, { OutsideOpen } from './OutsideLines';
 import ReportBlock from './ReportBlock';
 import { styles } from './styles';
 
@@ -16,20 +17,23 @@ function PlanOverBar({ plan, spent }: { plan: number; spent: number }) {
   );
 }
 
-/** What to improve: the limits overspent (each — plan / past it), the block's cost a year in its header. */
-export default function ImproveBlock({ v, page }: { v: ReportView; page?: boolean }) {
+/**
+ * What to improve: the limits overspent (each — plan / past it), the spending outside the plan past its share and what
+ * else kept money from being put aside (OutsideLines); in its header — a year of it (the latest months' average × 12).
+ */
+export default function ImproveBlock({ v, open, page }: { v: ReportView; open: OutsideOpen; page?: boolean }) {
   const { r, money, minus, perYear } = v;
   return (
     <ReportBlock
       page={page}
       title="Что можно улучшить"
       right={
-        v.badMonth > 0 ? (
+        v.badMonth > 0 && v.badAvg > 0 ? (
           <YearInfo
             style={[styles.blockValue, styles.over]}
-            info={v.yearInfo(v.badParts, '−', 'Столько не получится отложить за год, если так будет каждый месяц.')}
+            info={v.yearInfo(v.badParts, 'bad', '−', 'Столько не получится отложить за год, если так будет и дальше.')}
           >
-            ≈ −{perYear(v.badMonth)} в год
+            ≈ −{perYear(v.badAvg)} в год
           </YearInfo>
         ) : null
       }
@@ -51,6 +55,7 @@ export default function ImproveBlock({ v, page }: { v: ReportView; page?: boolea
           <Text style={styles.blockCaption}>Синим — план, оранжевым — сверх плана.</Text>
         </>
       ) : null}
+      <OutsideLines v={v} open={open} />
     </ReportBlock>
   );
 }

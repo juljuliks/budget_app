@@ -141,10 +141,11 @@ describe('5.1 a month', () => {
     expect(screen.getByText('1 645 / 2 160 ₾ · 76%')).toBeTruthy();
   });
 
-  test('5.7.2 «Сбережения» header with overspend: fact / plan (−%) · % of budget', async () => {
-    // planned seed: overspend 130 (Одежда 50 + Вне плана 80) reduces free savings 240→110;
-    // section now = 410 (300 locked + 110 free), plan = 540; budget = 3000 → 18%
-    expect(screen.getByText('410 / 540 ₾ · 76%')).toBeTruthy();
+  test('5.7.2 «Сбережения» header: the overspend within 💰 is no overspend of it — what goes, not «fact / plan»', async () => {
+    // planned seed: overspend 130 (Одежда 50 + Вне плана 80) takes 💰 240→110; section = 410 (300 locked + 110 free),
+    // as planned 540 of the budget 3 000 → 18%
+    expect(screen.getByText('410 ₾')).toBeTruthy();
+    expect(screen.queryByText(/^410 \/ 540/)).toBeNull();
     // its share of the budget by its title, as every section's
     expect(screen.getByText('Сбережения · 18% бюджета')).toBeTruthy();
   });
@@ -586,7 +587,7 @@ describe("5.5.4 a plan in another currency: in it, whatever the stats' currency"
     await tap('$ USD');
     await backToTabs();
     await tap('Статистика');
-    expect(await screen.findByText('410 / 540\u00a0₾ · 76%')).toBeTruthy();
+    expect(await screen.findByText('410\u00a0₾')).toBeTruthy();
   });
 });
 
@@ -625,20 +626,26 @@ describe('5.6 the warnings about the locked savings', () => {
     expect(await screen.findByText('🔒 отложено 0 ₾ из 300 ₾')).toBeTruthy();
     expect(screen.getByText('из прошлых сбережений уйдёт 175 ₾')).toBeTruthy();
   });
-  // 5.6.6: outside the plan 80 ₾ past the share; Продукты 315 ₾ left, Кафе 220 ₾
+  // 5.6.6: outside the plan 80 ₾ past the share, 200 more spent outside it — 280; Продукты 315 ₾ left, Кафе 220 ₾
   test('«Покрыть из плана ›»: a limit with something left gives what is past the share; «Отменить»', async () => {
-    await tap('💰 Сэкономлено: что съело сбережения');
-    expect(await screen.findByText('Сбережения меньше на 130 ₾')).toBeTruthy();
+    await act(async () => {
+      await buy('Kiosk', 200, Math.floor(Date.now() / 1000) - 60, null);
+      emitTransactionsChanged();
+    });
+    // 330 past the plan: 💰 240, then 90 of 🔒
+    expect(await screen.findByText('Перерасход взял 90 ₾ ')).toBeTruthy();
+    await tap('Перерасход: подробнее');
+    expect(await screen.findByText('Сбережения меньше на 330 ₾')).toBeTruthy();
     await tap('Покрыть из плана ›');
-    expect(await screen.findByText('Траты вне плана больше доли на 80 ₾. Из какой категории взять?')).toBeTruthy();
+    expect(await screen.findByText('Траты вне плана больше доли на 280 ₾. Из какой категории взять?')).toBeTruthy();
     expect(screen.getByText('план 620 ₾ · осталось 315 ₾')).toBeTruthy();
     expect(screen.getByText('план 310 ₾ · осталось 220 ₾')).toBeTruthy();
     await tap('Взять из «Продукты»');
     expect(await screen.findByText('Перерасход вне плана покрыт — из «Продукты»')).toBeTruthy();
-    // only Одежда is past its plan now
-    expect(await screen.findByText('Перерасход взял 50 ₾ ')).toBeTruthy();
+    // only Одежда is past its plan now: within 💰, 🔒 as planned
+    await waitFor(() => expect(screen.queryByText(/^Перерасход взял/)).toBeNull());
     await tap('Отменить');
-    expect(await screen.findByText('Перерасход взял 130 ₾ ')).toBeTruthy();
+    expect(await screen.findByText('Перерасход взял 90 ₾ ')).toBeTruthy();
   });
   test('hidden with ✕ until something new', async () => {
     await spend(420);

@@ -29,7 +29,8 @@ export function monthWeeks({ y, m }: GridMonth): Array<Array<DayKey | null>> {
 
 type HeaderProps = {
   month: GridMonth;
-  onShift: (delta: number) => void;
+  /** none: the month alone, no arrows */
+  onShift?: (delta: number) => void;
   /** an arrow past the months there is anything in is greyed */
   canPrev?: boolean;
   canNext?: boolean;
@@ -39,17 +40,20 @@ type HeaderProps = {
 
 /** "‹ Ноябрь 2026 ›" and the weekdays' row over a month's grid. */
 export function MonthHeader({ month, onShift, canPrev = true, canNext = true, subtitle }: HeaderProps) {
-  const arrow = (delta: number, can: boolean, label: string) => (
-    <TouchableOpacity
-      onPress={() => onShift(delta)}
-      disabled={!can}
-      hitSlop={12}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Text style={[styles.arrow, !can && styles.arrowOff]}>{delta < 0 ? '‹' : '›'}</Text>
-    </TouchableOpacity>
-  );
+  const arrow = (delta: number, can: boolean, label: string) =>
+    onShift ? (
+      <TouchableOpacity
+        onPress={() => onShift(delta)}
+        disabled={!can}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Text style={[styles.arrow, !can && styles.arrowOff]}>{delta < 0 ? '‹' : '›'}</Text>
+      </TouchableOpacity>
+    ) : (
+      <View />
+    );
   return (
     <>
       <View style={styles.header}>

@@ -32,5 +32,6 @@ export * from './closeSplit';
 export * from './regular';
 export * from './regularTimes';
 export * from './carry';
+export { itemRepeats, skipPlanMonth, unskipPlanMonth } from './skips';
 export * from './cover';
 export * from './paymentMarks';
