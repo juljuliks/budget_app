@@ -202,7 +202,7 @@ test('9.15.3: a subscription — made from its operation, in the next plan, char
   expect(await month().findByText(nb2('0 из 21 ₾ · каждый месяц · 15 дек'))).toBeTruthy();
 });
 
-test("9.15.4: a category's life — made from an operation, merged into another, deleted; its past stays", async () => {
+test("9.15.4: a category's life — made from an operation, merged into another (its emoji taken), deleted; its past stays", async () => {
   await openApp(planned);
   // made in the operation's category sheet: the operation's and its merchant's
   await sms(12, 'COFFEELAB');
@@ -222,6 +222,8 @@ test("9.15.4: a category's life — made from an operation, merged into another,
   await fireEvent.changeText(screen.getByDisplayValue(/&/), 'Кафе и кофе');
   await tap('Объединить');
   expect(await screen.findByText('Категории объединены в «Кафе и кофе»')).toBeTruthy();
+  // «Кофе» had no emoji: the merged one takes Кафе's (the first picked that has one)
+  expect(await screen.findByText('☕️ Кафе и кофе')).toBeTruthy();
   await backToTabs();
   // the merchant follows the merged one: its next SMS lands there
   await sms(8, 'COFFEELAB');
@@ -234,23 +236,23 @@ test("9.15.4: a category's life — made from an operation, merged into another,
   ).toBeTruthy();
   // deleted: this month's operations to Продукты, the past stays in it
   await openMenu('Категории');
-  await tap('Кафе и кофе');
+  await tap('☕️ Кафе и кофе');
   await tap('Удалить категорию');
   await tap('Перенести всё в одну категорию');
   await tap('🛒 Продукты');
   await tap('Сохранить');
   await tap('Перенести и удалить');
-  expect(await screen.findByText('Категория «Кафе и кофе» удалена')).toBeTruthy();
+  expect(await screen.findByText('Категория «☕️ Кафе и кофе» удалена')).toBeTruthy();
   await backToTabs();
   await tap('Операции');
   await waitFor(() => expect(within(rowOf('COFFEELAB')).getByText(/^🛒 Продукты · /)).toBeTruthy());
   await tap('#filter-category');
-  expect(await screen.findByText('Кафе и кофе (удалена)')).toBeTruthy();
+  expect(await screen.findByText('☕️ Кафе и кофе (удалена)')).toBeTruthy();
   await tap('Закрыть');
   // September: WOLT's 350 still in it
   await tap('Статистика');
   await tap('Предыдущий месяц');
   await screen.findByText('Сентябрь 2026');
   expect(await within(screen.getByTestId('month-stats')).findByText('350 из 300 ₾')).toBeTruthy();
-  expect(within(screen.getByTestId('month-stats')).getAllByText('Кафе и кофе').length).toBeGreaterThan(0);
+  expect(within(screen.getByTestId('month-stats')).getAllByText('☕️ Кафе и кофе').length).toBeGreaterThan(0);
 });

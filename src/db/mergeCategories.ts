@@ -35,6 +35,7 @@ type Item = {
  * categories left with just the target is of one category again. A month's plan amounts are
  * summed (in the target's currency there, else the first one's, at that month's plan rate); `rhythm` — how the merged
  * item is planned — applies to every merged month, else the target's (or the first source's) kind and pattern stay.
+ * The emoji is the target's, or (it has none) the first source's that has one.
  */
 /** No system category among them, and the name not taken by another category of the section. */
 async function checkMergeable(all: number[], name: string, typeId: number | null, targetId: number) {
@@ -106,6 +107,13 @@ export async function mergeCategories(
     });
   }
 
+  // the target's emoji; without one (a category made from an operation) — the first of the others that has one
+  const emojis = await db.all<{ id: number; emoji: string | null }>(
+    `SELECT id, emoji FROM categories WHERE id IN (${marks})`,
+    all,
+  );
+  const emoji = all.map((id) => emojis.find((c) => c.id === id)?.emoji?.trim()).find(Boolean) ?? null;
+
   const sourceMarks = placeholders(sources.length);
   await db.transaction(async (tx) => {
     await tx.run(`UPDATE transactions SET category_id = ? WHERE category_id IN (${sourceMarks})`, [
@@ -169,7 +177,12 @@ export async function mergeCategories(
     );
     await tx.run(`DELETE FROM category_usage WHERE category_id IN (${marks})`, all);
     await tx.run('INSERT INTO category_usage (category_id, usage_count) VALUES (?, ?)', [targetId, usage?.n ?? 0]);
-    await tx.run('UPDATE categories SET name = ?, type_id = ? WHERE id = ?', [name.trim(), typeId, targetId]);
+    await tx.run('UPDATE categories SET name = ?, type_id = ?, emoji = ? WHERE id = ?', [
+      name.trim(),
+      typeId,
+      emoji,
+      targetId,
+    ]);
     // nothing refers to them any more: gone, not just hidden
     await tx.run(`DELETE FROM categories WHERE id IN (${sourceMarks})`, sources);
   });

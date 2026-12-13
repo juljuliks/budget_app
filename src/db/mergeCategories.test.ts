@@ -1,8 +1,8 @@
 import { freshDb } from '@tests/helpers';
 import { getDb } from '@/db';
 import { createRule } from '@/categorize/rules';
-import { createCategory, listCategories } from '@/db/categories';
-import { mergeCategories, MergeNameTakenError, mergedName } from '@/db/mergeCategories';
+import { createCategory, listCategories, topUpCategoryId } from '@/db/categories';
+import { mergeCategories, MergeNameTakenError, mergedName, mergePlanPreview } from '@/db/mergeCategories';
 import { findCategoryForMerchant, isMixedMerchant } from '@/categorize/rules';
 
 const at = (y: number, m: number, d: number) => Math.floor(new Date(y, m - 1, d, 12).getTime() / 1000);
@@ -89,6 +89,38 @@ test('a name taken by another category of the section is refused', async () => {
   // one of the merged ones' names is fine
   await mergeCategories(a, [b], 'B', null, null);
   expect((await listCategories()).find((c) => c.id === a)!.name).toBe('B');
+});
+
+test("the emoji: the target's; without one — the first of the others that has one, in the order picked", async () => {
+  const db = await getDb();
+  const emojiOf = async (id: number) =>
+    (await db.get<{ emoji: string | null }>('SELECT emoji FROM categories WHERE id = ?', [id]))?.emoji ?? null;
+  // the target has one: it stays
+  const cafe = await createCategory('Кафе', '☕️');
+  await mergeCategories(cafe, [await createCategory('Бары', '🍺')], 'Кафе', null, null);
+  expect(await emojiOf(cafe)).toBe('☕️');
+  // the target without one (made from an operation): the first source with one, not the order of ids
+  const coffee = await createCategory('Кофе');
+  const blank = await createCategory('Чай', '  ');
+  const tea = await createCategory('Чайная', '🍵');
+  const bakery = await createCategory('Пекарня', '🥐');
+  await mergeCategories(coffee, [blank, bakery, tea], 'Кофе и выпечка', null, null);
+  expect(await emojiOf(coffee)).toBe('🥐');
+  // none has one: none
+  const a = await createCategory('А');
+  await mergeCategories(a, [await createCategory('Б')], 'А и Б', null, null);
+  expect(await emojiOf(a)).toBeNull();
+});
+
+test('a system category is refused; nothing to merge into the target — nothing done', async () => {
+  const cafe = await createCategory('Кафе', '☕️');
+  const topUp = (await topUpCategoryId())!;
+  await expect(mergeCategories(cafe, [topUp], 'Кафе', null, null)).rejects.toThrow(
+    'a system category cannot be merged',
+  );
+  await mergeCategories(cafe, [cafe], 'Другое имя', null, null);
+  expect((await listCategories()).find((c) => c.id === cafe)?.name).toBe('Кафе');
+  expect(await mergePlanPreview([])).toEqual([]);
 });
 
 test('mergedName joins the names in the order picked', () => {
