@@ -5,6 +5,7 @@
   "scripts": {
     "test": "jest",
     "test:related": "node scripts/related-tests.mjs",
+    "test:actions": "node scripts/untested-actions.mjs",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint src tests --no-error-on-unmatched-pattern",
     "emulator": "./scripts/emulator.sh",
