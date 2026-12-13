@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { Currency } from '@/db/fx';
 import { planEffect } from '@/db/plans';
-import { chargeBefore, offeredDue, paymentNext, Period, todayKey } from '@/db/recurring';
+import { chargeBefore, MONTHLY, offeredDue, paymentNext, Period, todayKey } from '@/db/recurring';
 import { parseAmountInput, toInputValue } from '@/shared/lib/money';
 
 /** The category a subscription is of (one with "Подписки"). */
@@ -32,7 +32,7 @@ export function usePaymentForm(target: PaymentTarget | null) {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<Currency>('GEL');
-  const [period, setPeriodState] = useState<Period>(1);
+  const [period, setPeriodState] = useState<Period>(MONTHLY);
   const [due, setDueState] = useState<string | null>(null);
   const [until, setUntil] = useState<string | null>(null);
   // the day picked by hand in this sheet stays when the period changes
@@ -86,7 +86,7 @@ export function usePaymentForm(target: PaymentTarget | null) {
           currency,
           period,
           due,
-          until: period === 0 ? null : until,
+          until: period.unit === 'once' ? null : until,
         }
       : null;
 

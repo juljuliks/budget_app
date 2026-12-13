@@ -1,5 +1,7 @@
 // An operation's row, the list's pages (a keyset cursor by day), one operation, the unread ones.
 import { getDb } from '../index';
+import type { Period, PeriodUnit } from '../../domain/period';
+import { periodOf } from '../recurring/period';
 import { IMPULSE_ASKED_COLUMN } from '../impulse';
 import { TxFilter, filterWhere } from './filter';
 import { CATEGORY_COLUMNS, FROM_TX, NEWEST_FIRST, PARTS_COLUMN, SELECT_TX } from './sql';
@@ -28,11 +30,18 @@ export type TransactionRow = {
   category_type_name: string | null;
   /** a split operation's parts in other categories (PARTS_COLUMN; parseParts), null = not split */
   parts: string | null;
-  /** in "Подписки": how often its merchant's repeating payment is charged (months); null — none, or without a day */
-  payment_period?: number | null;
+  /** in "Подписки": how often its merchant's repeating payment is charged (its period's unit and count, periodOf);
+   * null — none, or without a day */
+  payment_unit?: PeriodUnit | null;
+  payment_every?: number | null;
   /** the list filtered by categories: those (a split operation shows its parts in them) */
   focus?: number[];
 };
+
+/** How often its subscription repeats (shown by its amount); null — none, without a day, or a one-off one. */
+export const paymentPeriod = (t: Pick<TransactionRow, 'payment_unit' | 'payment_every'>): Period | null =>
+  // the count comes with the unit, from the same subscription's row
+  t.payment_unit && t.payment_unit !== 'once' ? periodOf(t.payment_unit, t.payment_every!) : null;
 
 /** Position of the last row of a page; pass it back to get the next (older) page. */
 export type PageCursor = { occurred_at: number; id: number };

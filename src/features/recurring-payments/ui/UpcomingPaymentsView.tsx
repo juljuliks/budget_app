@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { chargeAt, ONCE, RecurringPayment } from '@/db/recurring';
+import { chargeAt, rarerThanMonthly, RecurringPayment } from '@/db/recurring';
 import SectionBand from '@/shared/ui/SectionBand';
 import { formStyles } from '@/shared/theme/formStyles';
 import type { PaymentWords } from '@/entities/category';
@@ -35,14 +35,15 @@ export function upcomingOf(data: RecurringPaymentsData) {
     if (!sub) return [];
     const unpaid = charges.find((c) => !c.done);
     const last = charges[charges.length - 1];
-    const day = later?.next ?? unpaid?.day ?? (sub.period === ONCE ? last.day : chargeAt(last.day, sub.period, 1));
+    const day =
+      later?.next ?? unpaid?.day ?? (sub.period.unit === 'once' ? last.day : chargeAt(last.day, sub.period, 1));
     return [{ v, sub, day }];
   });
   const saved = (id: number) => data.saving.some((v) => v.payment_id === id);
   // one rarer than monthly already charged this month (a year's APPLE.COM): its next charge is a later month's too
   const paid = [...new Set(data.charges.map((c) => c.sub))].flatMap((sub) => {
     const own = data.charges.filter((c) => c.sub.id === sub.id);
-    if (sub.period <= 1 || saved(sub.id) || own.some((c) => !c.done)) return [];
+    if (!rarerThanMonthly(sub.period) || saved(sub.id) || own.some((c) => !c.done)) return [];
     const next = chargeAt(own[own.length - 1].day, sub.period, 1);
     return sub.until && next > sub.until ? [] : [{ sub, next }];
   });

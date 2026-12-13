@@ -71,7 +71,7 @@ test('9.10.5: the categories failed to load: not "Категорий нет", bu
   const fix = await breakTable('categories');
   await openMenu('Категории');
   expect(await screen.findByText('Не удалось загрузить')).toBeTruthy();
-  expect(screen.queryByText('Категорий нет. Нажмите «Создать».')).toBeNull();
+  expect(screen.queryByText('Категорий нет. Нажмите «＋».')).toBeNull();
   await fix();
   await tap('Повторить');
   expect(await screen.findByText('🛒 Продукты')).toBeTruthy();

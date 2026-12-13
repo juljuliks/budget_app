@@ -7,6 +7,7 @@
 // spending changes. Deleted: what was saved goes to that month's savings. One that repeats (`period`: a payment "Раз в
 // год" …) saves for each charge in turn: its `due` moves on by the period once the charge's month is over.
 import { getDb } from '../index';
+import { everyMonths, ONCE, Period } from '../../domain/period';
 import type { Db } from '../types';
 import { Currency } from '../fx';
 import { asCurrency, currentYm, monthRange, monthStart, parseYm, ymOf } from './months';
@@ -20,8 +21,8 @@ export type Fund = {
   currency: Currency;
   /** by when, 'YYYY-MM-DD'; one that repeats — its next charge (its month not over yet) */
   due: string;
-  /** repeats every `period` months (its charge, saved up for each time); null — once */
-  period: number | null;
+  /** once, or every N months (its charge, saved up for each time) */
+  period: Period;
   /** saved before the app (Уже отложено) */
   start_minor: number;
   /** the month it was made in: its contributions and spending count from it */
@@ -72,15 +73,16 @@ function plusMonths(day: string, months: number): string {
 }
 
 /** The charge a fund saves for in `ym`: its date; one that repeats — the first of its charges in `ym` or after. */
-export function dueIn(fund: Pick<Fund, 'due'> & { period?: number | null }, ym: string): string {
+export function dueIn(fund: Pick<Fund, 'due'> & { period?: Period }, ym: string): string {
+  const p = fund.period;
   let due = fund.due;
-  for (let k = 1; fund.period && due.slice(0, 7) < ym; k++) due = plusMonths(fund.due, fund.period * k);
+  for (let k = 1; p && p.unit === 'month' && due.slice(0, 7) < ym; k++) due = plusMonths(fund.due, p.every * k);
   return due;
 }
 
 /** A month's contribution: what is left to save over the months left (with the due month), rounded up to whole units. */
 export function contributionOf(
-  fund: Pick<Fund, 'target_minor' | 'due'> & { period?: number | null },
+  fund: Pick<Fund, 'target_minor' | 'due'> & { period?: Period },
   ym: string,
   saved: number,
 ): number {
@@ -90,10 +92,11 @@ export function contributionOf(
   return Math.ceil(need / left / 100) * 100;
 }
 
+/** `period`: the months between its charges; null — once */
 type FundRow = Omit<Fund, 'currency' | 'period'> & { currency: string; period: number | null };
 /** one that repeats: its next charge as of now */
 const asFund = (r: FundRow): Fund => {
-  const period = r.period && r.period > 0 ? r.period : null;
+  const period = r.period && r.period > 0 ? everyMonths(r.period) : ONCE;
   return { ...r, period, due: dueIn({ due: r.due, period }, currentYm()), currency: asCurrency(r.currency) };
 };
 

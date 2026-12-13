@@ -1,5 +1,6 @@
 // The plan sheet's parts: the form's values from the item, the facts over the field, a limit's "Как тратите".
 import React from 'react';
+import { MONTHLY } from '@/domain/period';
 import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import { StyleSheet, Text, View } from 'react-native';
 import { parseAmountOrZero, toInputValue } from '@/shared/lib/money';
@@ -26,7 +27,7 @@ export function planFormDefaults(target: PlanAmountTarget): PlanSheetForm {
     every: target.every ?? 'month',
     weekdays: target.weekdays ?? 0,
     days: target.days ?? null,
-    period: 1,
+    period: MONTHLY,
     next: null,
     due: null,
     norm: target.norm_period ?? 'day',

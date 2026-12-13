@@ -7,8 +7,9 @@ import { Currency } from '../fx';
 import { asCurrency, currentYm, monthRange, monthStart, parseYm } from '../plans/months';
 import { convertSpending } from '../plans/spend';
 import { dayOfUnix, paymentDays } from './reads';
-import { Period, savingFor } from './schedule';
-import { periodSql } from './period';
+import { savingFor } from './schedule';
+import type { Period } from '../../domain/period';
+import { periodSql, withPeriod } from './period';
 import { SavingMonth, savingMonths, ymBefore } from './savingLedger';
 
 export type Saving = {
@@ -42,10 +43,10 @@ export type SavingLedger = {
   byTx: Map<number, { before: number; after: number }>;
 };
 
-type Row = Omit<Saving, 'currency'> & { currency: string };
+type Row = Omit<Saving, 'currency' | 'period'> & { currency: string; period_unit: string; period_months: number };
 const COLUMNS = `v.id, v.payment_id, v.since_ym, v.start_minor, v.closed_ym, v.released_minor, v.created_at,
-  s.category_id, s.merchant_key, s.name, s.amount_minor, s.currency, ${periodSql('s.')} AS period, s.due, s.until`;
-const asSaving = (r: Row): Saving => ({ ...r, currency: asCurrency(r.currency) });
+  s.category_id, s.merchant_key, s.name, s.amount_minor, s.currency, ${periodSql('s.')}, s.due, s.until`;
+const asSaving = (r: Row): Saving => ({ ...withPeriod(r), currency: asCurrency(r.currency) });
 
 /** The savings that count in `ym`: started by then, not closed before it (one closed in it gives back what it had). */
 async function savingsIn(ym: string, db?: Db): Promise<Saving[]> {

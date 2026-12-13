@@ -2,6 +2,7 @@
 import type { MigrationStep } from './step';
 import type { Db } from '../types';
 import { offeredDue } from '../recurring/schedule';
+import { MONTHLY } from '../../domain/period';
 
 const exists = async (db: Db, table: string) =>
   !!(await db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [table]));
@@ -66,7 +67,9 @@ export const STEPS_43_ON: MigrationStep[][] = [
           )
         )?.at;
         const d = last ? new Date(last * 1000) : null;
-        const due = d ? offeredDue(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, 1, today) : null;
+        const due = d
+          ? offeredDue(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, MONTHLY, today)
+          : null;
         await db.run(
           `INSERT INTO recurring_payments (category_id, merchant_key, name, amount_minor, currency, period_months, due, since_ym, created_at)
             VALUES (?, NULL, ?, ?, ?, 1, ?, ?, ?)`,

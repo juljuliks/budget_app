@@ -4,6 +4,7 @@ import type { Fund, FundMonth } from '@/db/plans/funds';
 import type { RecurringPayment } from '@/db/recurring';
 import { rareTrend, trendKind } from '@/stats/trendKind';
 import { fundTrend, subsTrend } from '@/stats/subsFundTrend';
+import { everyMonths, MONTHLY, ONCE, Period } from '@/domain/period';
 
 const TODAY = '2026-10-15';
 const cat = (over: Partial<TrendCategory> = {}): TrendCategory => ({
@@ -75,7 +76,7 @@ test('subscriptions: a month and a year each, a yearly one as a month, one gone,
   const sub = (
     id: number,
     name: string,
-    period: number,
+    period: Period,
     amount: number,
     until: string | null = null,
   ): RecurringPayment => ({
@@ -85,7 +86,7 @@ test('subscriptions: a month and a year each, a yearly one as a month, one gone,
     name,
     amount_minor: amount * 100,
     currency: 'GEL',
-    period: period as never,
+    period,
     due: null,
     since_ym: '2026-01',
     until,
@@ -98,7 +99,7 @@ test('subscriptions: a month and a year each, a yearly one as a month, one gone,
     spend('2026-03-12', 19, 'YOUTUBE'),
   ];
   const s = subsTrend(
-    [sub(1, 'NETFLIX', 1, 45), sub(2, 'ICLOUD', 12, 160), sub(3, 'YOUTUBE', 1, 19)],
+    [sub(1, 'NETFLIX', MONTHLY, 45), sub(2, 'ICLOUD', everyMonths(12), 160), sub(3, 'YOUTUBE', MONTHLY, 19)],
     spends,
     TODAY,
     'GEL',
@@ -119,7 +120,7 @@ test("a subscription in another currency: its own amount, the screen's beside it
     name: 'iCloud',
     amount_minor: 300,
     currency: 'USD',
-    period: 1 as never,
+    period: MONTHLY,
     due: null,
     since_ym: '2026-01',
     until: null,
@@ -153,7 +154,7 @@ test('a fund: put aside against spent by month, the pace to its date, the months
     since_ym: '2026-04',
     closed_ym: null,
     released_minor: null,
-    period: null,
+    period: ONCE,
   };
   const m = (ym: string, contribution: number, spent = 0, shortage = 0): FundMonth => ({
     ym,

@@ -16,6 +16,7 @@ import {
   stopSaving,
   undoSaving,
 } from '@/db/recurring';
+import { everyMonths } from '@/domain/period';
 
 let n = 0;
 const at = (s: string) => Math.floor(new Date(s).getTime() / 1000);
@@ -29,7 +30,13 @@ async function charge(merchant: string, amount: number, when: string) {
     [amount, merchant, merchant, await subscriptionsCategoryId(), at(when), `sms ${n}`, `h${n}`],
   );
 }
-const YANDEX = { merchant_key: 'YANDEX', name: 'Яндекс Плюс', amount_minor: 4500, currency: 'GEL' as const, period: 3 };
+const YANDEX = {
+  merchant_key: 'YANDEX',
+  name: 'Яндекс Плюс',
+  amount_minor: 4500,
+  currency: 'GEL' as const,
+  period: everyMonths(3),
+};
 const subsItem = async (ym: string) => (await listPlan(ym)).find((i) => i.recurring)?.limit_minor;
 const subsSpent = async (year: number, month: number) =>
   (await monthStats(year, month, 'GEL')).categories.find((c) => c.name === 'Подписки')?.spent_minor ?? 0;
@@ -43,10 +50,10 @@ afterEach(() => jest.useRealTimers());
 
 describe('the month a saving is for', () => {
   test('the first charge from the month on; one paid a few days early belongs to the month it was paid in', () => {
-    expect(savingFor('2027-01-29', 3, '2026-10', [])).toBe('2027-01-29');
-    expect(savingFor('2026-11-01', 3, '2026-10', [])).toBe('2026-11-01');
+    expect(savingFor('2027-01-29', everyMonths(3), '2026-10', [])).toBe('2027-01-29');
+    expect(savingFor('2026-11-01', everyMonths(3), '2026-10', [])).toBe('2026-11-01');
     // November's charge paid on 29 October: November saves for February's
-    expect(savingFor('2026-11-01', 3, '2026-11', ['2026-10-29'])).toBe('2027-02-01');
+    expect(savingFor('2026-11-01', everyMonths(3), '2026-11', ['2026-10-29'])).toBe('2027-02-01');
   });
 
   test("its months: the amount over the months left, a charge takes what was saved, past it — the month's", () => {

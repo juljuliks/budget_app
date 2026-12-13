@@ -13,6 +13,7 @@ import {
   setUndatedAhead,
 } from '@/db/plans';
 import type { Currency } from '@/db/fx';
+import type { Period } from '@/domain/period';
 import type { NormPeriod, PlanKind } from '@/db/plans';
 import { getCategory } from '@/db/categories';
 import { categoryPayment, savePayment, startSaving, stopSaving, turnRecurring } from '@/db/recurring';
@@ -92,7 +93,7 @@ export async function saveCategoryPayment(
   p: {
     amount_minor: number;
     currency: Currency;
-    period: number;
+    period: Period;
     due: string | null;
     until: string | null;
     saving?: SavingChoice | null;

@@ -1,6 +1,7 @@
 // The plan sheet's "Сохранить": a limit, a one-off payment, a fund, a regular payment
 // within the month, or the amount by hand of a category with regular payments; past what is free — 🔒 asked.
 import { Currency } from '@/db/fx';
+import { isMonthly, Period, rarerThanMonthly } from '@/domain/period';
 import { CategoryPlanKind, currentYm, fundsToCut, NormPeriod, OverBudgetError, PlanKind } from '@/db/plans';
 import { addMonths } from '@/db/recurring';
 import { AMOUNT_HINT, SAVE_FAILED } from '@/shared/lib/strings';
@@ -27,7 +28,7 @@ type PlanSheetValues = {
   weekdays: number;
   /** the days marked in the month's calendar (null — by the schedule) */
   days?: number | null;
-  period: number;
+  period: Period;
   next: string | null;
   /** a one-off payment's day in the month (optional) */
   due?: string | null;
@@ -77,11 +78,11 @@ export async function submitPlanSheet({
     Number(d.slice(5, 7)) -
     Number(currentYm().slice(5, 7));
   const due = own
-    ? v.period === 1 && v.next && months(v.next) > 0
+    ? isMonthly(v.period) && v.next && months(v.next) > 0
       ? addMonths(v.next, -months(v.next))
       : v.next
     : null;
-  if (own && !due && v.period !== 1) return dateNeeded();
+  if (own && !due && !isMonthly(v.period)) return dateNeeded();
   if (own && v.until && due && v.until < due) return UNTIL_BEFORE;
   if (own && v.saving?.startBad) return AMOUNT_HINT;
   // another kind (or a regular payment within the month) for a category with regular payments: they are turned off
@@ -107,7 +108,7 @@ export async function submitPlanSheet({
         period: v.period,
         due,
         until: v.until,
-        saving: v.period > 1 ? v.saving : null,
+        saving: rarerThanMonthly(v.period) ? v.saving : null,
       },
       adding,
       saved,

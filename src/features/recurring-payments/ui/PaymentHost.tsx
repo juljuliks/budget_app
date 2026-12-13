@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MONTHLY } from '@/domain/period';
 import { getPayment, paymentOfMerchant, dayOfUnix } from '@/db/recurring';
 import { getTransaction } from '@/db/transactions';
 import { getCategory } from '@/db/categories';
@@ -40,7 +41,7 @@ async function targetOf(which: PaymentOpen): Promise<PaymentTarget | null> {
     name: tx.raw_merchant || tx.merchant_key,
     amount_minor: tx.amount_minor,
     currency: asCurrency(tx.currency),
-    period: 1,
+    period: MONTHLY,
     due: null,
     last_day: dayOfUnix(tx.occurred_at),
     from_operation: true,

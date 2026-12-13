@@ -22,6 +22,7 @@ import { subscriptionsCategoryId } from '@/db/categories';
 import { savePayment, turnRecurring } from '@/db/recurring';
 import { addManualTransaction } from '@/db/transactions';
 import { setPlanAmount, setPlanBudget, setRegularItem } from '@/db/plans';
+import { everyMonths, MONTHLY } from '@/domain/period';
 
 const N = ' ';
 const subs = async () =>
@@ -115,7 +116,7 @@ describe('6.6 subscriptions', () => {
         name: 'Netflix',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 1,
+        period: MONTHLY,
         due: '2026-07-10',
       });
     });
@@ -169,7 +170,7 @@ describe('6.6 subscriptions', () => {
         name: 'Spotify',
         amount_minor: 1840,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2027-08-25',
       });
     });
@@ -194,7 +195,7 @@ describe('6.6 subscriptions', () => {
         name: 'Netflix',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2026-10-10',
       });
     });
@@ -240,7 +241,7 @@ describe('6.6 subscriptions', () => {
           name: 'Netflix',
           amount_minor: 3000,
           currency: 'GEL',
-          period: 1,
+          period: MONTHLY,
           due: '2026-11-10',
         });
         await (
@@ -364,7 +365,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         name: 'Дом и коммуналка',
         amount_minor: 120000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2027-09-15',
       });
     });
@@ -405,7 +406,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         name: 'Дом и коммуналка',
         amount_minor: 80000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2026-10-03',
       });
     });
@@ -450,7 +451,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         name: 'Дом и коммуналка',
         amount_minor: 80000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2026-10-03',
       });
     });
@@ -554,40 +555,47 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     expect(await screen.findByLabelText('Дом и коммуналка, 20 окт, оплачен')).toBeTruthy();
   });
 
-  test('Save is re-enabled after switching from weekly back to monthly (the weekly was saved before)', async () => {
-    // set up: category with a saved monthly recurring payment AND plan_items.every = 'week' (simulates a saved weekly plan)
-    await openApp(async () => {
-      await seed();
-      const db = await getDb();
-      const r = await db.get<{ id: number }>("SELECT id FROM categories WHERE name = 'Дом и коммуналка'");
-      const homeId = r!.id;
-      await savePayment({
-        category_id: homeId,
-        merchant_key: null,
-        name: 'Дом и коммуналка',
-        amount_minor: 80000,
-        currency: 'GEL',
-        period: 1,
-        due: '2026-10-20',
-      });
-      // directly set plan_items.every = 'week' and plan_kind = 'regular' to simulate the user having saved a weekly plan
-      // (avoids OverBudgetError from setRegularItem while still testing the UI state we need)
-      await db.run(
-        "UPDATE plan_items SET kind = 'fixed', every = 'week', weekdays = 1, unit_minor = 800 WHERE ym = '2026-10' AND category_id = ?",
-        [homeId],
-      );
-      await db.run("UPDATE categories SET plan_kind = 'regular' WHERE id = ?", [homeId]);
+  // a saved monthly payment of its own, the plan's item weekly (set in the database: setRegularItem would be over budget)
+  async function weeklyWithMonthlyPayment() {
+    await seed();
+    const db = await getDb();
+    const homeId = (await db.get<{ id: number }>("SELECT id FROM categories WHERE name = 'Дом и коммуналка'"))!.id;
+    await savePayment({
+      category_id: homeId,
+      merchant_key: null,
+      name: 'Дом и коммуналка',
+      amount_minor: 80000,
+      currency: 'GEL',
+      period: MONTHLY,
+      due: '2026-10-20',
     });
+    await db.run(
+      "UPDATE plan_items SET kind = 'fixed', every = 'week', weekdays = 1, unit_minor = 800 WHERE ym = '2026-10' AND category_id = ?",
+      [homeId],
+    );
+    await db.run("UPDATE categories SET plan_kind = 'regular' WHERE id = ?", [homeId]);
+  }
+
+  test('Save is re-enabled after switching from weekly back to monthly (the weekly was saved before)', async () => {
+    await openApp(weeklyWithMonthlyPayment);
     await tap('Статистика');
     await openPlanOf('🏠 Дом и коммуналка');
-    // the plan was weekly: the chip shows it
     expect(await screen.findByRole('button', { name: 'Каждую неделю', selected: true })).toBeTruthy();
-    // switch back to monthly
     await tap('Каждый месяц');
-    // CategoryPaymentFields loads the saved payment: wait for the date to appear
+    // its saved payment is loaded: the date
     expect(await screen.findByText(/^20 октября 2026/)).toBeTruthy();
-    // Save must be enabled: the schedule changed from weekly to monthly
+    // the schedule changed from weekly to monthly
     expect(screen.getByRole('button', { name: 'Сохранить', disabled: false })).toBeTruthy();
+  });
+
+  test('the amount typed before switching from weekly to monthly stays (the saved payment does not put it back)', async () => {
+    await openApp(weeklyWithMonthlyPayment);
+    await tap('Статистика');
+    await openPlanOf('🏠 Дом и коммуналка');
+    await fireEvent.changeText(await screen.findByPlaceholderText('0'), '950');
+    await tap('Каждый месяц');
+    expect(await screen.findByText(/^20 октября 2026/)).toBeTruthy();
+    expect(screen.getByPlaceholderText('0').props.value).toBe('950');
   });
 
   test('a coming month\'s plan says the day, not "через …" (counted from today, it read as the month after)', async () => {
@@ -614,7 +622,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         name: 'Спорт',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 1,
+        period: MONTHLY,
         due: '2026-11-20',
       });
       await turnRecurring(sport, true);
@@ -700,7 +708,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         name: 'Квартира',
         amount_minor: 80000,
         currency: 'GEL',
-        period: 1,
+        period: MONTHLY,
         due: '2026-11-03',
       });
       await turnRecurring(id, false);
@@ -731,7 +739,7 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
         name: 'RENT',
         amount_minor: 80000,
         currency: 'GEL',
-        period: 1,
+        period: MONTHLY,
         due: '2026-11-03',
       });
     });
@@ -860,7 +868,7 @@ describe('6.7.8 saving up for a subscription', () => {
         name: 'Netflix',
         amount_minor: 1200,
         currency: 'USD',
-        period: 1,
+        period: MONTHLY,
         due: '2026-10-10',
       });
       const id = await savePayment({
@@ -868,7 +876,7 @@ describe('6.7.8 saving up for a subscription', () => {
         name: 'Spotify',
         amount_minor: 1200,
         currency: 'USD',
-        period: 12,
+        period: everyMonths(12),
         due: '2027-10-25',
       });
       await db.run("INSERT INTO payment_savings (id, payment_id, since_ym, start_minor) VALUES (5, ?, '2026-10', 0)", [
@@ -889,7 +897,7 @@ describe('6.7.8 saving up for a subscription', () => {
         name: 'Netflix',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2027-10-10',
       });
       await (
@@ -912,7 +920,7 @@ describe('6.7.8 saving up for a subscription', () => {
         name: 'Netflix',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2026-10-10',
       });
       await (
@@ -933,7 +941,7 @@ describe('6.7.8 saving up for a subscription', () => {
         name: 'Netflix',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2027-10-10',
       });
       const db = await getDb();
@@ -972,7 +980,7 @@ describe('6.7.8 saving up for a subscription', () => {
         name: 'Страховка',
         amount_minor: 3000,
         currency: 'GEL',
-        period: 12,
+        period: everyMonths(12),
         due: '2027-10-10',
       });
       // "Уже отложено" 10 ₾
@@ -1051,7 +1059,7 @@ describe('6.6 subscriptions on the operations', () => {
         name: 'Netflix',
         amount_minor: 2700,
         currency: 'GEL',
-        period: 1,
+        period: MONTHLY,
         due: '2026-11-10',
       });
     });
@@ -1070,7 +1078,7 @@ describe('6.6 subscriptions on the operations', () => {
       name: 'Netflix',
       amount_minor: 2700,
       currency: 'GEL',
-      period: 1,
+      period: MONTHLY,
       due: '2026-11-10',
     });
     await buy('NETFLIX.COM', 35, on(14, 10));

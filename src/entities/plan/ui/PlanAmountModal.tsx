@@ -1,4 +1,5 @@
 import React from 'react';
+import { rarerThanMonthly } from '@/domain/period';
 import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import { Currency } from '@/db/fx';
 import { currentYm, Every, NormPeriod, PlanKind } from '@/db/plans';
@@ -102,7 +103,8 @@ export default function PlanAmountModal({
     !!target &&
     !target.by_merchant &&
     !target.every &&
-    (d.ownPeriod ?? 1) > 1;
+    !!d.ownPeriod &&
+    rarerThanMonthly(d.ownPeriod);
 
   async function save(text: string): Promise<string | null | false> {
     if (!target) return null;

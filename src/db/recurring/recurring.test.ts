@@ -5,6 +5,7 @@ import { getDb } from '@/db';
 import { subscriptionsCategoryId } from '@/db/categories';
 import { listPlan, monthPayments, monthStats, setPlanAmount, setPlanBudget } from '@/db/plans';
 import { deletePayment, merchantsWithoutPayment, savePayment, paymentOfMerchant } from '@/db/recurring';
+import { everyMonths, MONTHLY } from '@/domain/period';
 
 let n = 0;
 const at = (s: string) => Math.floor(new Date(s).getTime() / 1000);
@@ -24,7 +25,7 @@ const NETFLIX = {
   name: 'Netflix',
   amount_minor: 3000,
   currency: 'GEL' as const,
-  period: 1,
+  period: MONTHLY,
 };
 
 beforeEach(async () => {
@@ -57,7 +58,7 @@ test('any category can have repeating payments: its plan counted from them; off 
     name: 'GPI',
     amount_minor: 12000,
     currency: 'GEL',
-    period: 12,
+    period: everyMonths(12),
     due: '2027-10-05',
   });
   const item = async () => (await listPlan('2026-10')).find((i) => i.category_id === insurance);
@@ -92,7 +93,7 @@ test('until a subscription has a day the amount put in by hand stays; then it is
     name: 'iCloud+',
     amount_minor: 10000,
     currency: 'GEL',
-    period: 12,
+    period: everyMonths(12),
     due: '2027-03-12',
   });
   expect((await listPlan('2026-10')).find((i) => i.category_id === subs)!.limit_minor).toBe(3000);
@@ -111,7 +112,7 @@ test("the month's sections: charged in it by day, the others by their next charg
     name: 'Spotify',
     amount_minor: 1840,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: '2026-10-25',
   });
   await savePayment({
@@ -119,7 +120,7 @@ test("the month's sections: charged in it by day, the others by their next charg
     name: 'Adobe',
     amount_minor: 8900,
     currency: 'USD',
-    period: 12,
+    period: everyMonths(12),
     due: '2027-06-03',
   });
   await savePayment({
@@ -127,7 +128,7 @@ test("the month's sections: charged in it by day, the others by their next charg
     name: 'YouTube',
     amount_minor: 1599,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: null,
   });
   const m = await monthPayments('2026-10', 'GEL');
@@ -164,7 +165,7 @@ test("rent by transfer — the category's own payment: its charges by the calend
     name: 'Аренда',
     amount_minor: 130000,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: '2099-01-05',
   });
   expect(
@@ -184,7 +185,7 @@ test("rent by transfer — the category's own payment: its charges by the calend
     name: 'Тренер',
     amount_minor: 5000,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: '2026-10-10',
   });
   await charge('COACH', 5000, '2026-10-10T10:00:00', sport, 'transfer');
@@ -204,7 +205,7 @@ test('a category\'s last payment deleted: its repeating payments go off, the ite
     name: 'Аренда',
     amount_minor: 130000,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: '2026-10-13',
   });
   const recurring = async () =>
@@ -253,7 +254,7 @@ test("a subscription already charged is planned at its charge day's rate; one st
     name: 'Apple',
     amount_minor: 3999,
     currency: 'USD',
-    period: 12,
+    period: everyMonths(12),
     due: '2027-10-18',
   });
   await savePayment({
@@ -261,7 +262,7 @@ test("a subscription already charged is planned at its charge day's rate; one st
     name: 'Wait',
     amount_minor: 3999,
     currency: 'USD',
-    period: 1,
+    period: MONTHLY,
     due: '2026-10-25',
   });
   // both in dollars: the item stays in dollars; shown in lari — 39.99 $ paid on the 18th is 103.90 ₾, the one on the 25th is 103.89 ₾ today
@@ -273,7 +274,7 @@ test("a subscription already charged is planned at its charge day's rate; one st
     name: 'Google',
     amount_minor: 200,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: '2026-10-25',
   });
   expect(
@@ -302,7 +303,7 @@ test('a budget in dollars: the item of payments in lari is in lari — 750 ₾ s
     name: 'Спорт',
     amount_minor: 75000,
     currency: 'GEL',
-    period: 1,
+    period: MONTHLY,
     due: '2026-10-20',
   });
   expect(

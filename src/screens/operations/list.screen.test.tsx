@@ -111,7 +111,7 @@ test("2.1.10: grouped by category, a split operation is in each of its parts' gr
   expect(screen.getAllByText('из 30.00\u00a0₾')).toHaveLength(2);
 });
 
-test('2.1.11 «＋» hides while scrolling down, back on scrolling up and with a new filter', async () => {
+test('2.1.11 «＋» stays while scrolling either way', async () => {
   await openApp(ops);
   await screen.findByText('SPAR');
   const at = async (y: number) =>
@@ -124,11 +124,7 @@ test('2.1.11 «＋» hides while scrolling down, back on scrolling up and with a
     });
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
   await at(300);
-  expect(screen.queryByLabelText('Добавить операцию')).toBeNull();
+  expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
   await at(100);
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
-  await at(400);
-  expect(screen.queryByLabelText('Добавить операцию')).toBeNull();
-  await fireEvent.changeText(screen.getByPlaceholderText(/./), 'spar');
-  expect(await screen.findByLabelText('Добавить операцию')).toBeTruthy();
 });

@@ -1,15 +1,14 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { NO_SECTION } from '@/shared/lib/strings';
 import { SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Category, isSystemCategory, listCategories } from '@/db/categories';
 import { categoryColors } from '@/db/colors';
 import { listCategoryTypes } from '@/db/categoryTypes';
-import type { RootStackParamList } from '@/shared/navigation/navigation';
 import { formStyles } from '@/shared/theme/formStyles';
 import { colors } from '@/shared/theme/theme';
-import { CreateButton } from '@/shared/ui/PlusButton';
+import Fab from '@/shared/ui/Fab';
 import { FIND_CATEGORY, matchesQuery } from '@/entities/category';
 import NewCategorySheet from './parts/NewCategorySheet';
 import { openCategoryTypes } from '@/shared/navigation/sheets';
@@ -25,10 +24,8 @@ import Empty from '@/shared/ui/Empty';
 import Loading from '@/shared/ui/Loading';
 import { useLoadFailed } from '@/shared/lib/useLoadFailed';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Categories'>;
-
 /** All live categories grouped by type: a tap opens one, a long press picks several to merge. */
-export default function CategoriesScreen({ navigation }: Props) {
+export default function CategoriesScreen() {
   // null: not loaded yet (no "Категорий нет…" before the list comes)
   const [cats, setCats] = useState<Category[] | null>(null);
   const { failed, started, fail } = useLoadFailed('load categories');
@@ -41,6 +38,8 @@ export default function CategoriesScreen({ navigation }: Props) {
   const [query, setQuery] = useState('');
   const [merging, setMerging] = useState<number[]>([]);
   const picking = picked.length > 0;
+  // edge-to-edge: the system's navigation bar is over the page's bottom
+  const bottom = useSafeAreaInsets().bottom;
   // the "Разделы" row's height: the picking toolbar in its place takes the same
   const [headerHeight, setHeaderHeight] = useState(0);
   // a system category ("Пополнение счёта", "Между своими картами") can't be merged
@@ -48,12 +47,6 @@ export default function CategoriesScreen({ navigation }: Props) {
     if (isSystemCategory(c)) return;
     setPicked((p) => (p.includes(c.id) ? p.filter((id) => id !== c.id) : [...p, c.id]));
   };
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => <CreateButton onPress={() => setCreating(true)} accessibilityLabel="Новая категория" />,
-    });
-  }, [navigation]);
 
   const load = useCallback(() => {
     started();
@@ -81,8 +74,8 @@ export default function CategoriesScreen({ navigation }: Props) {
     <View style={styles.screen}>
       <SectionList
         style={styles.list}
-        // room under the last rows for the merge button over them, from the first pick (no jump when it appears)
-        contentContainerStyle={picking ? styles.pickingContent : undefined}
+        // room under the last rows for «＋» and, picking, the merge button in its place (no jump when it appears)
+        contentContainerStyle={{ paddingBottom: layout.fabClearance + bottom }}
         sections={sections}
         keyExtractor={(c) => String(c.id)}
         renderSectionHeader={({ section }) => <Text style={formStyles.sectionHeader}>{section.title}</Text>}
@@ -127,10 +120,12 @@ export default function CategoriesScreen({ navigation }: Props) {
           cats === null ? (
             <Loading failed={failed} onRetry={load} />
           ) : (
-            <Empty>{cats.length === 0 ? 'Категорий нет. Нажмите «Создать».' : 'Не найдено.'}</Empty>
+            <Empty>{cats.length === 0 ? 'Категорий нет. Нажмите «＋».' : 'Не найдено.'}</Empty>
           )
         }
       />
+      {/* a new category; picking — the merge button instead */}
+      {picking ? null : <Fab onPress={() => setCreating(true)} accessibilityLabel="Новая категория" inset={bottom} />}
       <NewCategorySheet visible={creating} onClose={() => setCreating(false)} onSaved={load} />
       {picked.length > 1 ? (
         <View style={styles.bottomBar}>
@@ -241,7 +236,6 @@ const styles = StyleSheet.create({
   },
   pickLabel: { fontSize: font.body, color: colors.text },
   screen: { flex: 1, backgroundColor: colors.bg },
-  pickingContent: { paddingBottom: layout.fabClearance },
   // fixed over the bottom of the list: its showing doesn't resize the list (that moved the scroll)
   bottomBar: {
     position: 'absolute',

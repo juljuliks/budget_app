@@ -2,6 +2,7 @@
 // not ("Откладывать каждый месяц?": turned off with something saved — asked first); this month's charges and a new
 // contribution past what is free — "Вычесть из сбережений?".
 import { Currency } from '@/db/fx';
+import type { Period } from '@/domain/period';
 import { currentYm, fundsToCut, OverBudgetError, paymentShort, planEffect, takeLocked } from '@/db/plans';
 import { categoryPayment } from '@/db/recurring';
 import { formatWithCurrency } from '@/shared/lib/money';
@@ -18,7 +19,7 @@ import type { PlanAmountTarget } from './PlanAmountModal';
 type Payment = {
   amount_minor: number;
   currency: Currency;
-  period: number;
+  period: Period;
   due: string | null;
   until: string | null;
   saving?: SavingChoice | null;

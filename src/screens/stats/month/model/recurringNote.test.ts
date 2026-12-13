@@ -3,6 +3,7 @@ import { recurringNote, recurringNotes } from '@/screens/stats/month/model/recur
 import type { PlanItem } from '@/db/plans';
 import { paymentWords } from '@/entities/category/texts';
 import { inTime, shortDay } from '@/features/recurring-payments/texts';
+import { MONTHLY } from '@/domain/period';
 
 const T = { words: paymentWords, shortDay: (d: string) => shortDay(d), inTime };
 
@@ -33,14 +34,14 @@ const subs = (p: Partial<NonNullable<PlanItem['subs']>>) =>
 
 test('its only payment: how often and the next charge once this one is done', () => {
   expect(
-    recurringNote(item({ subs: subs({ single: { period: 1, day: '2026-10-03', done: true } }) }), 'GEL', true, T),
+    recurringNote(item({ subs: subs({ single: { period: MONTHLY, day: '2026-10-03', done: true } }) }), 'GEL', true, T),
   ).toBe('каждый месяц · следующее 3 ноя');
 });
 
 test('a subscription without a day; none at all; all of them in another currency', () => {
-  expect(recurringNote(item({ subs: subs({ single: { period: 1, day: null, done: false } }) }), 'GEL', true, T)).toBe(
-    'каждый месяц · без даты',
-  );
+  expect(
+    recurringNote(item({ subs: subs({ single: { period: MONTHLY, day: null, done: false } }) }), 'GEL', true, T),
+  ).toBe('каждый месяц · без даты');
   expect(recurringNote(item({ subs: subs({ empty: true }) }), 'GEL', true, T)).toBe('нет подписок');
   expect(
     recurringNote(

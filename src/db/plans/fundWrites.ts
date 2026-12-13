@@ -1,6 +1,7 @@
 // A fund made (on its category's page), changed, deleted and put back. Its contribution is a plan item of each month,
 // fitted to the month's budget by itself (fundFit.ts): nothing is refused.
 import { getDb } from '../index';
+import { ONCE, Period } from '../../domain/period';
 import { Currency } from '../fx';
 import { currentYm } from './months';
 import { ownMonth } from './budget';
@@ -11,8 +12,8 @@ export type FundInput = {
   currency: Currency;
   due: string;
   start_minor: number;
-  /** repeats every `period` months (a payment "Раз в год" …); null / none — once */
-  period?: number | null;
+  /** every N months (a payment "Раз в год" …); none — once */
+  period?: Period;
 };
 
 /** The fund `input` would make of the category from `ym` (a fund it is already keeps its start, unless deleted). */
@@ -22,7 +23,7 @@ async function draftFund(ym: string, categoryId: number, input: FundInput): Prom
   return {
     category_id: categoryId,
     ...input,
-    period: input.period ?? null,
+    period: input.period ?? ONCE,
     since_ym: since,
     closed_ym: null,
     released_minor: null,
@@ -54,7 +55,15 @@ export async function setFund(ym: string, categoryId: number, input: FundInput, 
       `INSERT INTO funds (category_id, target_minor, currency, due, start_minor, since_ym, closed_ym, released_minor, period) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?)
         ON CONFLICT(category_id) DO UPDATE SET target_minor = excluded.target_minor, currency = excluded.currency, due = excluded.due,
           start_minor = excluded.start_minor, since_ym = excluded.since_ym, closed_ym = NULL, released_minor = NULL, period = excluded.period`,
-      [categoryId, input.target_minor, input.currency, input.due, input.start_minor, fund.since_ym, fund.period],
+      [
+        categoryId,
+        input.target_minor,
+        input.currency,
+        input.due,
+        input.start_minor,
+        fund.since_ym,
+        fund.period.unit === 'month' ? fund.period.every : null,
+      ],
     );
     await t.run("UPDATE categories SET impulse = 0, plan_kind = 'fund' WHERE id = ?", [categoryId]);
     await ownMonth(ym, t);

@@ -8,16 +8,8 @@
 import { getDb } from '../index';
 import { Currency, makeConverter } from '../fx';
 import { dayOfUnix, listPayments, paymentDays, RecurringPayment, todayKey } from '../recurring/reads';
-import {
-  chargeAt,
-  chargesBetween,
-  monthCharges,
-  monthDays,
-  nextCharge,
-  ONCE,
-  paidOn,
-  Period,
-} from '../recurring/schedule';
+import { chargeAt, chargesBetween, monthCharges, monthDays, nextCharge, paidOn } from '../recurring/schedule';
+import type { Period } from '../../domain/period';
 import { savingEffects, storeContributions } from '../recurring/saving';
 import { asCurrency, currentYm, planRateDate } from './months';
 import { systemCurrency } from '../settings';
@@ -129,7 +121,7 @@ export async function monthPayments(
 
 /** A repeating payment's first charge after `day` (and not before its set day); null — a one-off one before it. */
 function firstAfter(due: string, p: Period, day: string): string | null {
-  if (p === ONCE) return due > day ? due : null;
+  if (p.unit === 'once') return due > day ? due : null;
   const from = day > due ? day : due;
   return chargesBetween(due, p, from, chargeAt(from, p, 1)).find((d) => d > day) ?? due;
 }

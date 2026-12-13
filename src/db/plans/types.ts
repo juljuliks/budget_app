@@ -1,6 +1,6 @@
 // The plan's types: an item, the month's budget, the kinds and the spending rhythms.
 import { Currency } from '../fx';
-import type { Period } from '../recurring/schedule';
+import type { Period } from '../../domain/period';
 import type { Every } from './regularTimes';
 
 /**

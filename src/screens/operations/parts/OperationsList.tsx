@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, SectionList, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 import type { Currency } from '@/db/fx';
 import type { TransactionRow } from '@/db/transactions';
 import { bankById } from '@/domain/banks';
@@ -36,8 +36,6 @@ type Props = {
   /** room for the bottom bar (selecting) */
   tallFooter: boolean;
   emptyText: string;
-  /** «＋» hides while scrolling down */
-  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 /** The operations by sections (days or groups), a page at a time while scrolling, pull to refresh. */
@@ -86,8 +84,6 @@ function OperationsList(p: Props) {
         />
       )}
       renderItem={renderItem}
-      onScroll={p.onScroll}
-      scrollEventThrottle={100}
       onEndReached={() => {
         p.loadMore().catch(toastFailure('load more', LOAD_FAILED));
       }}

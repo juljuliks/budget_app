@@ -250,6 +250,10 @@
 - **Prettier и общие правила ESLint**: ESLint с лимитами и слоями уже есть (`eslint.config.js`, `typescript-eslint` —
   только парсер); добавить `typescript-eslint` recommended, Prettier и скрипт `format`.
 - **Тесты**: покрытие в `jest.config.js`.
+- **Маски дней — в тип** (ARCHITECTURE.md «Типы»): `weekdays` (бит i — день недели с пн) и `days` (бит d − 1 — число
+  месяца) идут по коду как `number`, а `& (1 << i)` повторяется в `regularTimes`, `RegularFields`, `regularNote`,
+  `MergeCategoriesSheet`. В базе маски оставить, в коде перейти на `Weekday[]` / `number[]` с переводом в одном месте,
+  как `Period` в `db/recurring/period.ts`.
 - **Карта компонентов**: список общих компонентов (`src/shared/ui` и регулярные части слайсов) — что делает, где
   используется, как выглядит (скрин), чтобы не делать второй такой же; позже — Storybook (`@storybook/react-native`)
   или экран-витрина в debug-сборке.

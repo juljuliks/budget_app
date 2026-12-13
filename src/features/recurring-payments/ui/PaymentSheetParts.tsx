@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { currentYm } from '@/db/plans';
-import { ONCE, todayKey } from '@/db/recurring';
+import { everyMonths, samePeriod, todayKey } from '@/db/recurring';
 import { dayTitle } from '@/shared/lib/dates';
 import { PAYMENT_PERIODS as periods } from '@/shared/lib/format';
 import { formatWithCurrency } from '@/shared/lib/money';
@@ -20,14 +20,15 @@ type Form = ReturnType<typeof usePaymentForm>;
 /** "Как часто" (another number of months in a dialog), the next charge, its end; the end before it — said. */
 export function PaymentWhen({ f, endBad }: { f: Form; endBad: boolean }) {
   const [otherOpen, setOtherOpen] = useState(false);
-  const custom = !periods.some(([m]) => m === f.period);
-  const dueLabel = f.period === ONCE ? 'Дата списания' : 'Следующее списание';
+  const custom = !periods.some(([p]) => samePeriod(p, f.period));
+  const once = f.period.unit === 'once';
+  const dueLabel = once ? 'Дата списания' : 'Следующее списание';
   return (
     <>
       <Text style={formStyles.label}>Как часто</Text>
       <View style={styles.chips}>
-        {periods.map(([m, label]) => (
-          <Chip key={m} label={label} selected={f.period === m} onPress={() => f.setPeriod(m)} />
+        {periods.map(([p, label]) => (
+          <Chip key={label} label={label} selected={samePeriod(p, f.period)} onPress={() => f.setPeriod(p)} />
         ))}
         <Chip
           label={custom ? periodText(f.period) : 'Другое…'}
@@ -46,11 +47,11 @@ export function PaymentWhen({ f, endBad }: { f: Form; endBad: boolean }) {
         onChange={f.setDue}
       />
       <Text style={formStyles.hint}>
-        {f.period === ONCE
+        {once
           ? 'Списание одно: после него в план больше не встанет.'
           : 'После списания дата сдвинется сама: пришла операция мерчанта — следующая через период.'}
       </Text>
-      {f.period === ONCE ? null : (
+      {once ? null : (
         <DateField
           label="Дата окончания (необязательно)"
           value={f.until}
@@ -65,7 +66,7 @@ export function PaymentWhen({ f, endBad }: { f: Form; endBad: boolean }) {
       <TextInputModal
         visible={otherOpen}
         title="Раз в сколько месяцев"
-        initialValue={custom && f.period > 0 ? String(f.period) : ''}
+        initialValue={custom && f.period.unit === 'month' ? String(f.period.every) : ''}
         keyboardType="number-pad"
         placeholder="Например, 2"
         submitLabel="Готово"
@@ -73,7 +74,7 @@ export function PaymentWhen({ f, endBad }: { f: Form; endBad: boolean }) {
         onSubmit={(v) => {
           const n = Number(v.trim());
           if (!Number.isInteger(n) || n < 1 || n > 36) return Promise.resolve('Введите число месяцев, от 1 до 36');
-          f.setPeriod(n);
+          f.setPeriod(everyMonths(n));
           setOtherOpen(false);
           return Promise.resolve(null);
         }}

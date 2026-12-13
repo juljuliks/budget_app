@@ -2,7 +2,7 @@
 // «Статистика» switching its tab, the budget's sheet while typing. The numbers at the start of the refactor are in
 // docs/refactor/renders-before.txt (RENDERS_OUT=<file> writes them); after stage 6 — renders-after.txt, and MAX below.
 import fs from 'fs';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { countRenders, longPress, openApp, openBudget, openMenu, Renders, screen, scrollTo, tap } from '@tests/app/app';
 import { base, ops } from '@tests/e2e/seeds';
 
@@ -23,7 +23,8 @@ afterAll(() => {
  * what it didn't (a handler made anew each render, a memo lost). Lower them when the code gets lighter.
  */
 const MAX = {
-  'Операции — прокрутка вниз и вверх': 300,
+  // nothing listens to the scroll (the «＋» stays): none
+  'Операции — прокрутка вниз и вверх': 0,
   'Операции — вторая страница': 2600,
   'Операции — выбор: зажать SPAR, тап WOLT': 2400,
   'Статистика — вкладки «План» и «Траты»': 820,
@@ -52,12 +53,12 @@ test('«Операции»: scrolled down and up, then to the next page', async 
         layoutMeasurement: { height: 800, width: 400 },
       },
     });
-  // «＋» hides on the way down and comes back on the way up: nothing else changes
+  // «＋» stays either way: a scroll redraws nothing
   await measure('Операции — прокрутка вниз и вверх', async () => {
     await at(300);
-    await waitFor(() => expect(screen.queryByLabelText('Добавить операцию')).toBeNull());
+    expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
     await at(100);
-    await screen.findByLabelText('Добавить операцию');
+    expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
   });
   const r = await measure('Операции — вторая страница', () => scrollTo('operations-list', 'OLDSHOP'));
   expect(r.of('TransactionItem')).toBeGreaterThan(0);

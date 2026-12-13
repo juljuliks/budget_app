@@ -18,6 +18,7 @@ import {
 } from '@/db/merchants';
 import { findCategoryForMerchant } from '@/categorize/rules';
 import { freshDb } from '@tests/helpers';
+import { MONTHLY } from '@/domain/period';
 
 let ts = 1;
 async function sms(merchant: string, amount = '5.00') {
@@ -322,7 +323,7 @@ describe('a merchant with a subscription (Wolt+ among its deliveries)', () => {
       name: 'Wolt+',
       amount_minor: 1499,
       currency: 'GEL',
-      period: 1,
+      period: MONTHLY,
       due: '2026-11-03',
     });
     return subscriptionsCategoryId();

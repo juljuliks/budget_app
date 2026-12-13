@@ -1,5 +1,6 @@
 // The plan sheet's facts: what is free, 🔒, last month's item, the usual and this month's spending, its payment.
 import { useEffect, useState } from 'react';
+import type { Period } from '@/domain/period';
 import type { UseFormReturn } from 'react-hook-form';
 import type { Currency } from '@/db/fx';
 import {
@@ -60,7 +61,7 @@ export function usePlanSheetData(
   const [spent, setSpent] = useState<{ minor: number; ym: string } | null>(null);
   // the item in the month's plan already; the category's own payment's period (null — none)
   const [inPlan, setInPlan] = useState(true);
-  const [ownPeriod, setOwnPeriod] = useState<number | null>(null);
+  const [ownPeriod, setOwnPeriod] = useState<Period | null>(null);
   // a category with "Подписки": has it subscriptions (off in the plan — they count again)
   const [hasSubs, setHasSubs] = useState(false);
   useEffect(() => {

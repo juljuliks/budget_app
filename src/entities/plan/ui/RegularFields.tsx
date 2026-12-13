@@ -1,4 +1,5 @@
 import React from 'react';
+import { isMonthly, MONTHLY, Period } from '@/domain/period';
 import { StyleSheet, Text, View } from 'react-native';
 import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import type { Currency } from '@/db/fx';
@@ -10,11 +11,11 @@ import { RepeatForm, UntilField } from './UntilField';
 import MonthDays from './MonthDays';
 import { space } from '@/shared/theme/tokens';
 
-/** How often: within the month (every day, on weekdays) or every month (`period` 1; rarer — a fund now, kept as it was). */
+/** How often: within the month (every day, on weekdays) or every month (`period` MONTHLY; rarer — a fund now, kept as it was). */
 export type RegularEvery = 'day' | 'week' | 'month';
 export type RegularForm = RepeatForm & {
   every: RegularEvery;
-  period: number;
+  period: Period;
   weekdays: number;
   next: string | null;
   /** within the month: the days marked in this month's calendar (bit d − 1 for day d); null — by the schedule */
@@ -49,7 +50,7 @@ export default function RegularFields({ ym, categoryId, form }: Props) {
   const pickEvery = (e: RegularEvery) => {
     form.setValue('every', e, { shouldDirty: true });
     // monthly: a payment rarer than that (made before such became funds) too
-    if (e === 'month') form.setValue('period', 1, { shouldDirty: true });
+    if (e === 'month') form.setValue('period', MONTHLY, { shouldDirty: true });
     unmark();
   };
   return (
@@ -60,7 +61,7 @@ export default function RegularFields({ ym, categoryId, form }: Props) {
           <Chip
             key={e}
             label={label}
-            selected={every === e && (e !== 'month' || period === 1)}
+            selected={every === e && (e !== 'month' || isMonthly(period))}
             onPress={() => pickEvery(e)}
           />
         ))}

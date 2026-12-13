@@ -5,7 +5,7 @@ import { categoryLabel } from '@/db/categories';
 import type { PlanItem } from '@/db/plans';
 import { paymentWords } from '@/entities/category';
 import { inMonthYear, inTime, periodText, shortDay } from '@/features/recurring-payments';
-import { chargeAt, ONCE, todayKey } from '@/db/recurring';
+import { chargeAt, todayKey } from '@/db/recurring';
 import { RepeatIcon } from '@/shared/ui/icons';
 import { formatWithCurrency } from '@/shared/lib/money';
 import { colors } from '@/shared/theme/theme';
@@ -29,7 +29,7 @@ export function RecurringItemRow({ p, item, hidden, onOpen }: Props) {
   const one = item.subs?.single;
   // its only payment: how often and when (the plan, not what was paid: a charge done — the next one); a subscription
   // without a day — "без даты"; a monthly regular payment has none: how often only
-  const next = one?.day && one.done ? (one.period === ONCE ? null : chargeAt(one.day, one.period, 1)) : null;
+  const next = one?.day && one.done ? (one.period.unit === 'once' ? null : chargeAt(one.day, one.period, 1)) : null;
   const single = one
     ? [
         periodText(one.period),

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MONTHLY } from '@/domain/period';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Currency } from '@/db/fx';
 import type { RecurringPayment } from '@/db/recurring';
@@ -49,7 +50,7 @@ const merchantTarget = (category: Props['category'], m: RecurringPaymentsData['m
   name: m.name,
   amount_minor: m.amount_minor,
   currency: m.currency,
-  period: 1,
+  period: MONTHLY,
   due: null,
   last_day: m.day,
 });

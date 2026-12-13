@@ -7,8 +7,9 @@ import { Currency, makeConverter } from '../fx';
 import { placeholders, sqlList } from '../sql';
 import { asCurrency } from '../plans/months';
 import { REMEMBERABLE_KINDS } from '../../domain/types';
-import { addDays, chargesBetween, nextCharge, Period } from './schedule';
-import { periodSql } from './period';
+import { addDays, chargesBetween, nextCharge } from './schedule';
+import type { Period } from '../../domain/period';
+import { periodSql, withPeriod } from './period';
 
 /**
  * A repeating payment: a subscription (a merchant's charge every period, or once, of a category with "Подписки"), or a
@@ -25,7 +26,7 @@ export type RecurringPayment = {
   /** one charge, in `currency` */
   amount_minor: number;
   currency: Currency;
-  /** how often (schedule.ts Period: months > 0, weeks < 0, once 0) */
+  /** how often: once, every N weeks or months */
   period: Period;
   /** a charge's day ('YYYY-MM-DD') the others are counted from; null — "Без даты списания" */
   due: string | null;
@@ -35,9 +36,13 @@ export type RecurringPayment = {
   until: string | null;
 };
 
-type Row = Omit<RecurringPayment, 'currency'> & { currency: string };
-const COLUMNS = `id, category_id, merchant_key, name, amount_minor, currency, ${periodSql()} AS period, due, since_ym, until`;
-const asSub = (r: Row): RecurringPayment => ({ ...r, currency: asCurrency(r.currency) });
+type Row = Omit<RecurringPayment, 'currency' | 'period'> & {
+  currency: string;
+  period_unit: string;
+  period_months: number;
+};
+const COLUMNS = `id, category_id, merchant_key, name, amount_minor, currency, ${periodSql()}, due, since_ym, until`;
+const asSub = (r: Row): RecurringPayment => ({ ...withPeriod(r), currency: asCurrency(r.currency) });
 
 /** The day of a moment ('YYYY-MM-DD', local). */
 export function dayOfUnix(unix: number): string {

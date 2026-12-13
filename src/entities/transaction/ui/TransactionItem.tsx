@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { txCategoryLabel } from '@/db/categories';
-import { isUnread, TransactionRow } from '@/db/transactions';
+import { isUnread, paymentPeriod, TransactionRow } from '@/db/transactions';
 import Checkbox from '@/shared/ui/Checkbox';
 import { formatAmount, formatTime, isIncome, periodText } from '@/shared/lib/format';
 import { formatMoneyWithCurrency } from '@/shared/lib/money';
@@ -38,6 +38,7 @@ function TransactionItem({ tx, onPress, onLongPress, selectable, selected, bankL
   const category = txCategoryLabel(tx);
   // split: its categories; in a list of some categories, its parts in them
   const split = splitRow(tx);
+  const repeats = paymentPeriod(tx);
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -111,10 +112,10 @@ function TransactionItem({ tx, onPress, onLongPress, selectable, selected, bankL
         {split?.part ? (
           <Text style={styles.whole}>из {formatMoneyWithCurrency(tx.amount_minor, tx.currency)}</Text>
         ) : null}
-        {tx.payment_period ? (
+        {repeats ? (
           <View style={styles.inline}>
             <RepeatIcon color={colors.muted} size={12} />
-            <Text style={styles.whole}> {periodText(tx.payment_period)}</Text>
+            <Text style={styles.whole}> {periodText(repeats)}</Text>
           </View>
         ) : null}
       </View>

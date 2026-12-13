@@ -1,5 +1,6 @@
 import { formatMoneyWithCurrency } from './money';
 import { MONTHS_GEN } from './dates';
+import { everyMonths, MONTHLY, ONCE, Period, WEEKLY } from '@/domain/period';
 
 const INCOME_KINDS = new Set(['deposit', 'refund']);
 
@@ -59,26 +60,27 @@ export function formatPercent(part: number, whole: number): string {
 }
 
 /**
- * How often a repeating payment is charged (months > 0, weeks < 0, once 0): "каждую неделю", "раз в 2 недели", "каждый
- * месяц", "раз в 3 месяца", "раз в полгода", "раз в год", "раз в 2 года", "один раз".
+ * How often a repeating payment is charged: "каждую неделю", "раз в 2 недели", "каждый месяц", "раз в 3 месяца", "раз в
+ * полгода", "раз в год", "раз в 2 года", "один раз".
  */
-export function periodText(period: number): string {
-  if (period === 0) return 'один раз';
-  if (period === -1) return 'каждую неделю';
-  if (period < 0) return `раз в ${-period} ${plural(-period, ['неделю', 'недели', 'недель'])}`;
-  if (period === 1) return 'каждый месяц';
-  if (period === 6) return 'раз в полгода';
-  if (period === 12) return 'раз в год';
-  if (period % 12 === 0) return `раз в ${period / 12} ${plural(period / 12, ['год', 'года', 'лет'])}`;
-  return `раз в ${period} ${plural(period, ['месяц', 'месяца', 'месяцев'])}`;
+export function periodText(period: Period): string {
+  if (period.unit === 'once') return 'один раз';
+  const n = period.every;
+  if (period.unit === 'week')
+    return n === 1 ? 'каждую неделю' : `раз в ${n} ${plural(n, ['неделю', 'недели', 'недель'])}`;
+  if (n === 1) return 'каждый месяц';
+  if (n === 6) return 'раз в полгода';
+  if (n === 12) return 'раз в год';
+  if (n % 12 === 0) return `раз в ${n / 12} ${plural(n / 12, ['год', 'года', 'лет'])}`;
+  return `раз в ${n} ${plural(n, ['месяц', 'месяца', 'месяцев'])}`;
 }
 
 /** A repeating payment's period chips: periods as periodText has them and their names (another — "Другое…"). */
-export const PAYMENT_PERIODS: ReadonlyArray<readonly [number, string]> = [
-  [-1, 'Каждую неделю'],
-  [1, 'Каждый месяц'],
-  [3, 'Раз в 3 месяца'],
-  [6, 'Раз в полгода'],
-  [12, 'Раз в год'],
-  [0, 'Один раз'],
+export const PAYMENT_PERIODS: ReadonlyArray<readonly [Period, string]> = [
+  [WEEKLY, 'Каждую неделю'],
+  [MONTHLY, 'Каждый месяц'],
+  [everyMonths(3), 'Раз в 3 месяца'],
+  [everyMonths(6), 'Раз в полгода'],
+  [everyMonths(12), 'Раз в год'],
+  [ONCE, 'Один раз'],
 ];

@@ -1,5 +1,6 @@
 // «В плане» on a category's page: the kinds, what each means for the next month, the summary of a set one.
 import type { CategoryPlanKind } from '@/db/plans';
+import { isMonthly, Period } from '@/domain/period';
 import type { RecurringPayment } from '@/db/recurring';
 import { dayTitle, longDay } from '@/shared/lib/dates';
 import { everyText } from '@/entities/plan';
@@ -40,7 +41,7 @@ export const kindOf = (c: KindChoice): CategoryPlanKind =>
 
 /** "1 200 ₾ · раз в год" — the category's own payment rarer than monthly; a monthly one's amount is the plan's: "каждый месяц". */
 export const paymentSummary = (p: Pick<RecurringPayment, 'amount_minor' | 'currency' | 'period' | 'until'>) =>
-  p.period === 1
+  isMonthly(p.period)
     ? withEnd('каждый месяц', p.until)
     : `${formatWithCurrency(p.amount_minor, p.currency)} · ${periodText(p.period)}`;
 
@@ -51,8 +52,8 @@ export const withinMonthSummary = (every: 'day' | 'week', weekdays: number, unti
 const withEnd = (text: string, until: string | null) => (until ? `${text} · до ${longDay(until)}` : text);
 
 /** "1 500 $ к 31 июля 2027" — a fund; one that repeats: "1 200 ₾ · раз в год · 3 марта 2027" (its next charge). */
-export const fundSummary = (target: number, currency: string, due: string, period: number | null) =>
-  period
+export const fundSummary = (target: number, currency: string, due: string, period: Period) =>
+  period.unit !== 'once'
     ? `${formatWithCurrency(target, currency)} · ${periodText(period)} · ${dayTitle(due)}`
     : `${formatWithCurrency(target, currency)} к ${dayTitle(due)}`;
 

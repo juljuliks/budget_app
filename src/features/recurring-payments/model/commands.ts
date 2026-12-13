@@ -2,7 +2,6 @@
 // for or not (turned off with something saved, or deleted: asked first — what it had goes to this month's savings).
 import { currentYm, fundsToCut, paymentShort, planEffect, recurringShort, takeLocked } from '@/db/plans';
 import {
-  ONCE,
   categoryPayment,
   deletePayment,
   restorePayment,
@@ -57,7 +56,7 @@ async function write(input: PaymentInput, id: number | undefined, onDone: () => 
     toast(
       !input.due
         ? `${input.name} — без даты списания`
-        : input.period === ONCE
+        : input.period.unit === 'once'
           ? `${input.name} — списание ${longDay(input.due)}`
           : `${input.name} — следующее списание ${longDay(input.due)}`,
     );

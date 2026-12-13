@@ -10,7 +10,6 @@ import { MonthReportRow } from '@/features/month-report';
 import { daysInMonth } from '@/shared/lib/dateRange';
 
 import { useOpenCategoryTransactions } from '@/shared/navigation/navigation';
-import { useFabOnScroll } from '@/shared/lib/useFabOnScroll';
 import Fab from '@/shared/ui/Fab';
 import StickyScrollView from '@/shared/ui/StickyScrollView';
 import { useMonthData } from './model/useMonthData';
@@ -55,7 +54,6 @@ export default function StatsView({ year, month, currency, view, tapOutside }: P
   const [fundSheet, setFundSheet] = useState<FundOpen | null>(null);
   // the plan, changed here: its budget, «＋», an amount, the carry
   const plan = usePlanSheets(ymOf(year, month), currency);
-  const fab = useFabOnScroll();
   // «Зажмите категорию — …»: until a long press's button is used once
   const menuUsed = useRowMenuUsed();
 
@@ -94,13 +92,7 @@ export default function StatsView({ year, month, currency, view, tapOutside }: P
 
   return (
     <View style={styles.screen}>
-      <StickyScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        testID="month-stats"
-        onScroll={fab.onScroll}
-        scrollEventThrottle={100}
-      >
+      <StickyScrollView style={styles.screen} contentContainerStyle={styles.content} testID="month-stats">
         {/* a month that is over: its report on top */}
         {ym < currentYm() ? (
           <View style={styles.report}>
@@ -169,8 +161,8 @@ export default function StatsView({ year, month, currency, view, tapOutside }: P
       </StickyScrollView>
       {/* out of the scroll's children: a section coming or going doesn't remount them */}
       {plan.sheets}
-      {/* "Добавить в план": step 1 the category, step 2 its amount; hidden while scrolling down */}
-      {fab.shown ? <Fab onPress={plan.openAdd} accessibilityLabel="Добавить в план" /> : null}
+      {/* "Добавить в план": step 1 the category, step 2 its amount */}
+      <Fab onPress={plan.openAdd} accessibilityLabel="Добавить в план" />
     </View>
   );
 }

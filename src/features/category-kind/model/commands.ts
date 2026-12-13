@@ -9,6 +9,7 @@ import {
   setPlanAmount,
 } from '@/db/plans';
 import { getCategory } from '@/db/categories';
+import { rarerThanMonthly } from '@/domain/period';
 import { categoryPayment } from '@/db/recurring';
 import { emitTransactionsChanged } from '@/domain/events';
 import { turnOffRecurring } from '@/entities/plan';
@@ -68,7 +69,7 @@ export async function keepLastAmount(categoryId: number): Promise<boolean> {
   if (!c || c.plan_kind === 'fund') return true;
   if (c.plan_kind === 'oneoff' || c.plan_kind === null) return false;
   if (c.plan_kind === 'regular' && schedule) return schedule.unit_minor > 0;
-  if (c.plan_kind === 'regular' && own && own.period > 1) return true;
+  if (c.plan_kind === 'regular' && own && rarerThanMonthly(own.period)) return true;
   if (item && item.limit_minor > 0) return true;
   const last = await lastPlanItem(ym, categoryId);
   if (!last) return false;

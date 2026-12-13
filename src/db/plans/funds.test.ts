@@ -21,6 +21,7 @@ import {
 } from '@/db/plans';
 import { createCategory } from '@/db/categories';
 import { addManualTransaction } from '@/db/transactions';
+import { everyMonths, ONCE } from '@/domain/period';
 
 const at = (s: string) => Math.floor(new Date(s).getTime() / 1000);
 const spend = (amount: number, categoryId: number, when: string, kind: 'purchase' | 'refund' = 'purchase') =>
@@ -44,10 +45,13 @@ test('the contribution: what is left over the months left with the due one, roun
 });
 
 test('one that repeats: saves for each charge in turn — its date moves on by the period once its month is over', async () => {
-  const yearly = { target_minor: 120000, due: '2026-03-03', period: 12 };
+  const yearly = { target_minor: 120000, due: '2026-03-03', period: everyMonths(12) };
   expect(dueIn(yearly, '2026-03')).toBe('2026-03-03');
   expect(dueIn(yearly, '2026-04')).toBe('2027-03-03');
-  expect(dueIn({ due: '2026-08-31', period: 6 }, '2027-01')).toBe('2027-02-28');
+  expect(dueIn({ due: '2026-08-31', period: everyMonths(6) }, '2027-01')).toBe('2027-02-28');
+  // once (or no period given): its date stays
+  expect(dueIn({ due: '2026-03-03', period: ONCE }, '2027-04')).toBe('2026-03-03');
+  expect(dueIn({ due: '2026-03-03' }, '2027-04')).toBe('2026-03-03');
   // April 2026 – March 2027: 12 months for the next one
   expect(contributionOf(yearly, '2026-04', 0)).toBe(10000);
   expect(contributionOf(yearly, '2027-03', 110000)).toBe(10000);
@@ -55,8 +59,8 @@ test('one that repeats: saves for each charge in turn — its date moves on by t
   expect(contributionOf(yearly, '2027-04', 0)).toBe(10000);
   const id = await createCategory('Страховка', '🛡');
   await setPlanBudget('2026-10', 500000, 'GEL');
-  await setFund('2026-10', id, { ...HOLIDAY, target_minor: 120000, due: '2026-03-03', period: 12 });
-  expect(await getFund(id)).toMatchObject({ due: '2027-03-03', period: 12 });
+  await setFund('2026-10', id, { ...HOLIDAY, target_minor: 120000, due: '2026-03-03', period: everyMonths(12) });
+  expect(await getFund(id)).toMatchObject({ due: '2027-03-03', period: everyMonths(12) });
   // October 2026 – March 2027: 6 months
   expect((await listPlan('2026-10')).find((i) => i.category_id === id)).toMatchObject({ limit_minor: 20000 });
 });
@@ -71,7 +75,12 @@ test("the form's contribution before saving: a new fund from «Уже отлож
   expect(await fundContribution('2026-11', id, HOLIDAY, '2026-11')).toBe(contributionOf(HOLIDAY, '2026-11', saved));
   // yearly from 3 March 2026: the next one in March 2027, 6 months from October
   expect(
-    await fundContribution('2026-10', id, { ...HOLIDAY, target_minor: 120000, due: '2026-03-03', period: 12 }),
+    await fundContribution('2026-10', id, {
+      ...HOLIDAY,
+      target_minor: 120000,
+      due: '2026-03-03',
+      period: everyMonths(12),
+    }),
   ).toBe(20000);
 });
 

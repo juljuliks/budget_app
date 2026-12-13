@@ -6,7 +6,7 @@ import { refreshRecurringItems } from '../plans/recurringItems';
 import { SavingUndo, stopSaving, undoSaving } from './savingWrites';
 import { subscriptionsCategoryId } from '../categories';
 import { periodColumns } from './period';
-import type { Period } from './schedule';
+import type { Period } from '../../domain/period';
 import { RecurringUndo, turnRecurring, undoRecurring } from './recurring';
 
 export type PaymentInput = {

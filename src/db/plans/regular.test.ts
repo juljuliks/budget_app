@@ -16,6 +16,7 @@ import {
 import { monthCharges, nextCharge, paymentDays, savingFor } from '@/db/recurring';
 import { regularNote } from '@/screens/stats/plan/model/regularNote';
 import { freshDb } from '@tests/helpers';
+import { everyMonths, MONTHLY, WEEKLY } from '@/domain/period';
 
 beforeEach(() => freshDb());
 
@@ -78,7 +79,7 @@ describe('the days marked in the calendar («Отметить в календа�
 
 describe("the category's own payment: its calendar, not its operations", () => {
   test("its charges up to yesterday are done; today's and later ones are waited for; none before its day or after its end", async () => {
-    const own = { merchant_key: null, period: 1, due: '2026-08-05', until: null };
+    const own = { merchant_key: null, period: MONTHLY, due: '2026-08-05', until: null };
     const days = (await paymentDays([own], undefined, '2026-10-05'))(own);
     expect(days).toEqual(['2026-08-05', '2026-09-05']);
     expect(nextCharge(own.due, own.period, days, '2026-10-05')).toBe('2026-10-05');
@@ -155,19 +156,19 @@ describe('carry-over', () => {
 
 describe("a repeating payment's end", () => {
   test("no charges after it: the month's, the next one, what is saved for", () => {
-    expect(monthCharges('2026-10-05', 1, '2026-11', [], '2026-10-01', '2026-11-30')).toEqual([
+    expect(monthCharges('2026-10-05', MONTHLY, '2026-11', [], '2026-10-01', '2026-11-30')).toEqual([
       { day: '2026-11-05', done: false },
     ]);
-    expect(monthCharges('2026-10-05', 1, '2026-12', [], '2026-10-01', '2026-11-30')).toEqual([]);
+    expect(monthCharges('2026-10-05', MONTHLY, '2026-12', [], '2026-10-01', '2026-11-30')).toEqual([]);
     // weekly: the month's charges up to the 15th
-    expect(monthCharges('2026-10-01', -1, '2026-10', [], '2026-10-01', '2026-10-15').map((c) => c.day)).toEqual([
+    expect(monthCharges('2026-10-01', WEEKLY, '2026-10', [], '2026-10-01', '2026-10-15').map((c) => c.day)).toEqual([
       '2026-10-01',
       '2026-10-08',
       '2026-10-15',
     ]);
-    expect(nextCharge('2026-10-05', 1, [], '2026-10-20', '2026-10-31')).toBeNull();
-    expect(nextCharge('2026-10-05', 1, [], '2026-10-20', '2026-12-31')).toBe('2026-11-05');
-    expect(savingFor('2026-10-05', 12, '2026-11', [], '', '2027-06-30')).toBeNull();
-    expect(savingFor('2026-10-05', 12, '2026-11', [], '')).toBe('2027-10-05');
+    expect(nextCharge('2026-10-05', MONTHLY, [], '2026-10-20', '2026-10-31')).toBeNull();
+    expect(nextCharge('2026-10-05', MONTHLY, [], '2026-10-20', '2026-12-31')).toBe('2026-11-05');
+    expect(savingFor('2026-10-05', everyMonths(12), '2026-11', [], '', '2027-06-30')).toBeNull();
+    expect(savingFor('2026-10-05', everyMonths(12), '2026-11', [], '')).toBe('2027-10-05');
   });
 });

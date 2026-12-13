@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { monthsOf, MONTHLY, Period } from '@/domain/period';
 import { Text, View } from 'react-native';
 import type { RecurringPayment } from '@/db/recurring';
 import { SUBSCRIPTION_WORDS as w } from '@/entities/category';
@@ -11,9 +12,7 @@ import { periodText, shortDay } from '../texts';
 import SubRow from './SubRow';
 import PaymentSheet from './PaymentSheet';
 
-const monthsOf = (p: number) => (p > 0 ? p : p < 0 ? (-p * 12) / 52 : null);
-
-function subAmountNote(amount_minor: number, currency: string, period: number): string | null {
+function subAmountNote(amount_minor: number, currency: string, period: Period): string | null {
   const months = monthsOf(period);
   if (!months) return null;
   const perMonth = amount_minor / months;
@@ -71,7 +70,7 @@ export default function CategorySubscriptions({ category }: { category: PaymentC
               name: m.name,
               amount_minor: m.amount_minor,
               currency: m.currency,
-              period: 1,
+              period: MONTHLY,
               due: null,
               last_day: m.day,
             })

@@ -3,7 +3,7 @@
 // "(12 $)" first. No React.
 import type { Currency } from '@/db/fx';
 import type { PlanItem } from '@/db/plans';
-import { chargeAt, ONCE, todayKey } from '@/db/recurring';
+import { chargeAt, todayKey } from '@/db/recurring';
 import { formatWithCurrency } from '@/shared/lib/money';
 import { periodText } from '@/shared/lib/format';
 
@@ -26,7 +26,7 @@ export function recurringNote(item: PlanItem, currency: Currency, current: boole
   const one = item.subs?.single;
   // its only payment: how often and when (a charge done — the next one); a subscription without a day — "без даты";
   // "через N дней" — from today, in the current month only
-  const next = one?.day && one.done ? (one.period === ONCE ? null : chargeAt(one.day, one.period, 1)) : null;
+  const next = one?.day && one.done ? (one.period.unit === 'once' ? null : chargeAt(one.day, one.period, 1)) : null;
   const single = one
     ? [
         periodText(one.period),

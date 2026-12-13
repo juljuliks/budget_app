@@ -10,7 +10,6 @@ import { guardLeave } from '@/shared/navigation/leaveGuard';
 import { openAddTransaction } from '@/shared/navigation/sheets';
 import { openTransaction } from '@/shared/navigation/navigation';
 import { useStableCallback } from '@/shared/lib/useStableCallback';
-import { useFabOnScroll } from '@/shared/lib/useFabOnScroll';
 import Fab from '@/shared/ui/Fab';
 import { colors } from '@/shared/theme/theme';
 import { Section, useDaySpent } from './model/listData';
@@ -34,7 +33,6 @@ export default function OperationsScreen() {
 
   const rows = list.rows;
   const active = filters.activeFilters(sortOut?.month ?? null);
-  const fab = useFabOnScroll(listKey); // «＋»: hidden while scrolling down, back with a new list
   // "Отметить просмотренными (N)": the unread ones among the selected
   const unreadSelected = useMemo(
     () => rows.filter((r) => selected.has(r.id) && isUnread(r)).map((r) => r.id),
@@ -94,7 +92,6 @@ export default function OperationsScreen() {
         loadingMore={list.loadingMore}
         tallFooter={selecting}
         emptyText={isFilterActive(filters.filter) ? EMPTY_FILTERED : EMPTY}
-        onScroll={fab.onScroll}
       />
 
       {selecting && selected.size > 0 ? (
@@ -108,8 +105,8 @@ export default function OperationsScreen() {
           onDelete={sortOut ? undefined : () => confirmDeleteTransactions(selectedRows, sel.clear)}
         />
       ) : null}
-      {/* hidden while selecting (the actions bar), scrolling down */}
-      {selecting || !fab.shown ? null : <Fab onPress={openAddTransaction} accessibilityLabel="Добавить операцию" />}
+      {/* hidden while selecting (the actions bar) */}
+      {selecting ? null : <Fab onPress={openAddTransaction} accessibilityLabel="Добавить операцию" />}
 
       <FilterSheets
         sheet={sheet}

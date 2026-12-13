@@ -4,17 +4,14 @@
 // Nothing is stored about done charges: the next one is counted from the operations each time (deleting one brings its
 // charge back). Days are 'YYYY-MM-DD'; a day past the month's end is its last day (31 → 30 Nov, 28 Feb), each charge
 // counted from the set day, so a short month doesn't move the ones after it.
+import { MONTHLY, Period, Repeating } from '../../domain/period';
 
 /** How far from its day an operation still is the charge (± days); a weekly one's is less (windowOf). */
 const WINDOW_DAYS = 7;
 
-/** How often: > 0 — every N months, < 0 — every N weeks (−1: every week), 0 — once (on its day only). */
-export type Period = number;
-export const ONCE: Period = 0;
-export const WEEKLY: Period = -1;
-
 /** The window of a period: under half of it (a charge every week: ± 3 days), at most WINDOW_DAYS. */
-const windowOf = (p: Period) => (p < 0 ? Math.min(WINDOW_DAYS, Math.floor((-p * 7 - 1) / 2)) : WINDOW_DAYS);
+const windowOf = (p: Period) =>
+  p.unit === 'week' ? Math.min(WINDOW_DAYS, Math.floor((p.every * 7 - 1) / 2)) : WINDOW_DAYS;
 
 const DAY_MS = 86_400_000;
 
@@ -51,10 +48,10 @@ export function addDays(day: string, days: number): string {
 
 /** The charge `k` periods from the set day (k < 0 — before it). Not for a one-off one: its only charge is its day. */
 export const chargeAt = (due: string, p: Period, k: number) =>
-  p < 0 ? addDays(due, k * -p * 7) : addMonths(due, k * p);
+  p.unit === 'once' ? due : p.unit === 'week' ? addDays(due, k * p.every * 7) : addMonths(due, k * p.every);
 
 /** Was the charge on `day` done: an operation's day (of `opDays`) within the window. */
-export const isDone = (day: string, opDays: string[], p: Period = 1) =>
+export const isDone = (day: string, opDays: string[], p: Period = MONTHLY) =>
   opDays.some((o) => Math.abs(daysBetween(day, o)) <= windowOf(p));
 
 /**
@@ -73,11 +70,13 @@ export function paidOn(day: string, opDays: string[], p: Period): string | null 
 }
 
 /** The k of the first charge on or after `day`. */
-function firstOnOrAfter(due: string, p: Period, day: string): number {
+function firstOnOrAfter(due: string, p: Repeating, day: string): number {
   const a = parse(due);
   const b = parse(day);
   let k =
-    p < 0 ? Math.floor(daysBetween(due, day) / (-p * 7)) - 1 : Math.floor(((b.y - a.y) * 12 + (b.m - a.m)) / p) - 1;
+    p.unit === 'week'
+      ? Math.floor(daysBetween(due, day) / (p.every * 7)) - 1
+      : Math.floor(((b.y - a.y) * 12 + (b.m - a.m)) / p.every) - 1;
   // the estimate is a period before `day`: step on to it
   while (chargeAt(due, p, k) < day) k++;
   return k;
@@ -85,7 +84,7 @@ function firstOnOrAfter(due: string, p: Period, day: string): number {
 
 /** The charges with a day in [from, to] (inclusive), in order. */
 export function chargesBetween(due: string, p: Period, from: string, to: string): string[] {
-  if (p === ONCE) return due >= from && due <= to ? [due] : [];
+  if (p.unit === 'once') return due >= from && due <= to ? [due] : [];
   const out: string[] = [];
   for (let k = firstOnOrAfter(due, p, from); ; k++) {
     const day = chargeAt(due, p, k);
@@ -107,7 +106,7 @@ export function nextCharge(
   until?: string | null,
 ): string | null {
   const waited = (day: string) => daysBetween(day, today) <= windowOf(p) && !isDone(day, opDays, p);
-  if (p === ONCE) return waited(due) ? due : null;
+  if (p.unit === 'once') return waited(due) ? due : null;
   for (let k = 0; ; k++) {
     const day = chargeAt(due, p, k);
     if (until && day > until) return null;
@@ -144,14 +143,14 @@ export function monthCharges(
  * periods until it isn't past `today`; a one-off one — that operation itself.
  */
 export function offeredDue(lastOpDay: string, p: Period, today: string): string {
-  if (p === ONCE) return lastOpDay;
+  if (p.unit === 'once') return lastOpDay;
   let k = 1;
   while (chargeAt(lastOpDay, p, k) < today) k++;
   return chargeAt(lastOpDay, p, k);
 }
 
 /** The charge before `due` — what another period is counted from; a one-off one's is itself. */
-export const chargeBefore = (due: string, p: Period) => (p === ONCE ? due : chargeAt(due, p, -1));
+export const chargeBefore = (due: string, p: Period) => (p.unit === 'once' ? due : chargeAt(due, p, -1));
 
 /**
  * The charge `ym`'s saving is for: the first on or after the month's 1st (from the set day on, or a done one), not
@@ -171,7 +170,7 @@ export function savingFor(
   const from = after > month ? after : month;
   const its = (d: string) =>
     (d >= due || isDone(d, opDays, p)) && !opDays.some((o) => o < from && Math.abs(daysBetween(d, o)) <= windowOf(p));
-  if (p === ONCE) return due >= month && its(due) ? due : null;
+  if (p.unit === 'once') return due >= month && its(due) ? due : null;
   for (let to = chargeAt(from, p, 1); ; to = chargeAt(to, p, 1)) {
     const day = chargesBetween(due, p, month, to).find(its);
     // past its end: nothing more to save for

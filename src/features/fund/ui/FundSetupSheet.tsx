@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ONCE, Period } from '@/domain/period';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Currency } from '@/db/fx';
 import { currentYm, dueIn, fundContribution, getFund, monthsBetween } from '@/db/plans';
@@ -17,7 +18,7 @@ import FundRepeat from './FundRepeat';
 import { FUND_SWITCH, months, SAVE_FUND } from '../texts';
 import { font, radius, space, weight } from '@/shared/theme/tokens';
 
-type Draft = { target: string; currency: Currency; due: string | null; start: string; period: number | null };
+type Draft = { target: string; currency: Currency; due: string | null; start: string; period: Period };
 
 type Props = {
   /** null — closed */
@@ -36,7 +37,7 @@ type Props = {
  */
 export default function FundSetupSheet({ categoryId, label, onClose, onSaved }: Props) {
   const shown = useDisplayCurrency();
-  const [draft, setDraft] = useState<Draft>({ target: '', currency: shown, due: null, start: '', period: null });
+  const [draft, setDraft] = useState<Draft>({ target: '', currency: shown, due: null, start: '', period: ONCE });
   const [estimate, setEstimate] = useState<number | null>(null);
   useEffect(() => {
     if (categoryId === null) return;
@@ -52,7 +53,7 @@ export default function FundSetupSheet({ categoryId, label, onClose, onSaved }: 
                 start: open.start_minor ? toInputValue(open.start_minor) : '',
                 period: open.period,
               }
-            : { target: '', currency: shown, due: null, start: '', period: null },
+            : { target: '', currency: shown, due: null, start: '', period: ONCE },
         );
       })
       .catch((e) => console.error('load fund failed', e));
@@ -84,6 +85,7 @@ export default function FundSetupSheet({ categoryId, label, onClose, onSaved }: 
   // one that repeats: up to its next charge
   const count = draft.due ? monthsBetween(ym, dueIn(draft as { due: string }, ym).slice(0, 7)) : 0;
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  const repeats = draft.period.unit !== 'once';
   const save = () => {
     if (categoryId === null || !target || !draft.due) return;
     saveCategoryFund(
@@ -98,22 +100,22 @@ export default function FundSetupSheet({ categoryId, label, onClose, onSaved }: 
       <SheetScrollView contentContainerStyle={styles.content}>
         <Text style={styles.category}>{label}</Text>
         <TextField
-          label={draft.period ? 'Сумма платежа' : 'Сколько накопить'}
+          label={repeats ? 'Сумма платежа' : 'Сколько накопить'}
           amount
           large
           value={draft.target}
           onChangeText={(t) => set({ target: t })}
-          accessibilityLabel={draft.period ? 'Сумма платежа' : 'Сколько накопить'}
+          accessibilityLabel={repeats ? 'Сумма платежа' : 'Сколько накопить'}
           right={<CurrencyButton value={draft.currency} onChange={(c) => set({ currency: c })} />}
         />
         <DateField
-          label={draft.period ? 'Дата списания' : 'К какой дате'}
+          label={repeats ? 'Дата списания' : 'К какой дате'}
           value={draft.due}
           format={dayTitle}
           suffix={draft.due && count ? ` · через ${months(count)}` : null}
-          sheetTitle={draft.period ? 'Дата списания' : 'К какой дате накопить'}
+          sheetTitle={repeats ? 'Дата списания' : 'К какой дате накопить'}
           // one that repeats: a past charge too (the next ones by the period)
-          minDay={draft.period ? undefined : dayKeyOf(new Date())}
+          minDay={repeats ? undefined : dayKeyOf(new Date())}
           onChange={(d) => set({ due: d })}
         />
         <FundRepeat period={draft.period} onChange={(p) => set({ period: p })} />

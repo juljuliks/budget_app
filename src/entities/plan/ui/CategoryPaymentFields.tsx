@@ -4,7 +4,9 @@ import { Controller, UseFormReturn, useWatch } from 'react-hook-form';
 import type { Currency } from '@/db/fx';
 import { categoryPayment } from '@/db/recurring';
 import { dayTitle } from '@/shared/lib/dates';
+import { isMonthly, Period } from '@/domain/period';
 import { periodText } from '@/shared/lib/format';
+
 import { parseAmountOrZero, toInputValue } from '@/shared/lib/money';
 import DateField from '@/shared/ui/DateField';
 import { formStyles } from '@/shared/theme/formStyles';
@@ -17,7 +19,7 @@ import { SavingChoice, usePaymentSaving } from '../model/usePaymentSaving';
  * month's too; a monthly one's is optional — with it its charges are counted and marked on the stats' bar), its end.
  */
 export type CategoryPaymentForm = RepeatForm & {
-  period: number;
+  period: Period;
   next: string | null;
   value: string;
   currency: Currency;
@@ -51,24 +53,21 @@ export default function CategoryPaymentFields({ ym, categoryId, form, planAmount
     categoryPayment(categoryId)
       .then((own) => {
         if (own) {
-          const prevValues = form.getValues() as unknown as Record<string, unknown>;
-          const origDefaults = (form.formState.defaultValues ?? {}) as Record<string, unknown>;
-          form.reset({
-            ...origDefaults,
-            ...(planAmount && own.period === 1
-              ? {}
-              : { value: toInputValue(own.amount_minor), currency: own.currency }),
-            period: own.period,
-            next: own.due,
-            until: own.until,
-          });
-          // re-apply user changes to fields this component does not own (e.g. every, weekdays)
-          const ownedFields = ['period', 'next', 'until', 'value', 'currency', 'saving'];
-          for (const key of Object.keys(origDefaults)) {
-            if (!ownedFields.includes(key) && prevValues[key] !== origDefaults[key]) {
-              form.setValue(key as keyof CategoryPaymentForm, prevValues[key] as never, { shouldDirty: true });
-            }
-          }
+          // its saved fields become the defaults; what was changed in the sheet — how often, the kind, the amount typed —
+          // keeps its value and stays a change (a reset to the values took them for defaults: «Сохранить» off; a field
+          // reset alone recounts «changed» over the whole form)
+          form.reset(
+            {
+              ...form.formState.defaultValues,
+              ...(planAmount && isMonthly(own.period)
+                ? {}
+                : { value: toInputValue(own.amount_minor), currency: own.currency }),
+              period: own.period,
+              next: own.due,
+              until: own.until,
+            },
+            { keepDirtyValues: true, keepDirty: true },
+          );
         }
         setPayment(own ? { id: own.id } : {});
       })
@@ -91,17 +90,17 @@ export default function CategoryPaymentFields({ ym, categoryId, form, planAmount
         name="next"
         render={({ field }) => (
           <DateField
-            label={period === 1 ? 'Дата списания (необязательно)' : 'Дата списания'}
+            label={isMonthly(period) ? 'Дата списания (необязательно)' : 'Дата списания'}
             value={field.value}
             format={dayTitle}
             sheetTitle="Дата списания"
             onChange={field.onChange}
-            onClear={period === 1 ? () => field.onChange(null) : undefined}
+            onClear={isMonthly(period) ? () => field.onChange(null) : undefined}
           />
         )}
       />
       <Text style={formStyles.hint}>
-        {period === 1
+        {isMonthly(period)
           ? next
             ? 'Сумма — в плане месяца, списание — в этот день каждого месяца.'
             : 'Сумма — в плане месяца. С датой платёж встанет на шкалу месяца в статистике.'

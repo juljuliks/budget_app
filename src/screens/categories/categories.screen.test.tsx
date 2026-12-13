@@ -190,8 +190,12 @@ describe('4.4 merging', () => {
   beforeEach(() => openCategories(base));
 
   test('picking: a long press, a system one not, "Объединить" from two', async () => {
+    // «＋» (a new category) at the bottom, none in the header; gone while picking
+    expect(screen.getByLabelText('Новая категория')).toBeTruthy();
+    expect(screen.queryByText('Создать')).toBeNull();
     await longPress('👕 Одежда');
     expect(await screen.findByText('Выбрано: 1')).toBeTruthy();
+    expect(screen.queryByLabelText('Новая категория')).toBeNull();
     expect(screen.queryByText('Объединить (1)')).toBeNull();
     await tap('💳 Пополнение счёта');
     expect(screen.getByText('Выбрано: 1')).toBeTruthy();

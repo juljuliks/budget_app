@@ -11,7 +11,6 @@ import TextField from '@/shared/ui/TextField';
 import { TrashIcon } from '@/shared/ui/icons';
 import { formStyles } from '@/shared/theme/formStyles';
 import { colors } from '@/shared/theme/theme';
-import { ONCE } from '@/db/recurring';
 
 import { confirmDeletePayment, submitPayment } from '../model/commands';
 import { CategorySummaryRow, SUBSCRIPTION_WORDS as w } from '@/entities/category';
@@ -44,7 +43,7 @@ export default function PaymentSheet({ target, onClose, onSaved, onLeave }: Prop
   const saving = usePaymentSaving(target, f.period, f.input?.amount_minor ?? null, f.due);
   const amountBad = f.amount.trim() !== '' && f.input === null && !!f.name.trim();
   // its end before the next charge: no charge at all
-  const endBad = f.period !== ONCE && !!f.until && !!f.due && f.until < f.due;
+  const endBad = f.period.unit !== 'once' && !!f.until && !!f.due && f.until < f.due;
   const save = () => {
     if (f.input)
       submitPayment(

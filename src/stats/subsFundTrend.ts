@@ -1,14 +1,13 @@
 // «Динамика» of a category with «Подписки» (each merchant a subscription: what it costs a month and a year, whether it
 // went up, whether it still charges) and of one with a fund (put aside against spent by month, the pace to its date).
 import type { TrendSpend } from '../db/plans';
+import { monthsOf } from '../domain/period';
 import type { Fund, FundMonth } from '../db/plans/funds';
 import type { RecurringPayment } from '../db/recurring';
 import type { DayKey } from '../shared/lib/dateRange';
 import { averageSince, lastChange, paymentsOf, type Change } from './trendKind';
 import { monthBars } from './trends';
 
-/** months in a period (schedule.ts: months > 0, weeks < 0, once 0); a week ≈ 12/52 of a month */
-const monthsOf = (period: number) => (period > 0 ? period : period < 0 ? (-period * 12) / 52 : null);
 /** this many periods without a charge: «больше не списывается» */
 const GONE_PERIODS = 2;
 

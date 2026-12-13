@@ -3,7 +3,8 @@
 // saves by default. Already saving — what it has; turning it on — "Уже отложено". The month's contribution as a fund's.
 import { useEffect, useState } from 'react';
 import { contributionOf, currentYm, monthsBetween } from '@/db/plans';
-import { openSaving, Period, savedNow } from '@/db/recurring';
+import { openSaving, savedNow } from '@/db/recurring';
+import { Period, rarerThanMonthly } from '@/domain/period';
 import { parseAmountOrZero } from '@/shared/lib/money';
 
 /**
@@ -45,7 +46,7 @@ export function usePaymentSaving(
     };
   }, [target]);
 
-  const offered = period > 1;
+  const offered = rarerThanMonthly(period);
   const on = offered && save;
   const startMinor = had?.saving ? had.balance : (parseAmountOrZero(start) ?? 0);
   const nowYm = currentYm();

@@ -9,6 +9,7 @@ import {
   listTransactionsPage,
   markTransactionSeen,
   normalizeForSearch,
+  paymentPeriod,
   searchTransactions,
   listTransactionsFiltered,
   categoriesWithTransactions,
@@ -24,6 +25,7 @@ import { ingestSms } from '@/ingest/ingest';
 import { openDatabase } from '@/db/driver';
 import { migrate, MIGRATIONS } from '@/db/migrations';
 import { freshDb } from '@tests/helpers';
+import { everyMonths, everyWeeks } from '@/domain/period';
 
 async function insertTx(i: number, occurredAt: number, merchant = `SHOP ${i}`) {
   const db = await getDb();
@@ -73,6 +75,13 @@ describe('listTransactionsPage', () => {
     const second = await listTransactionsPage(first.nextCursor, 2);
     expect(second.rows.map((r) => r.amount_minor)).toEqual([101, 100]);
   });
+});
+
+test('by its amount in «Подписки»: how often its subscription repeats; none for a one-off one or without one', () => {
+  expect(paymentPeriod({ payment_unit: 'week', payment_every: 2 })).toEqual(everyWeeks(2));
+  expect(paymentPeriod({ payment_unit: 'month', payment_every: 12 })).toEqual(everyMonths(12));
+  expect(paymentPeriod({ payment_unit: 'once', payment_every: 1 })).toBeNull();
+  expect(paymentPeriod({ payment_unit: null, payment_every: null })).toBeNull();
 });
 
 describe('deleteTransaction', () => {

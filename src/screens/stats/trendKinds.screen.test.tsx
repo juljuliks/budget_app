@@ -6,6 +6,7 @@ import { findCategoryByName } from '@/db/categories';
 import { setFund } from '@/db/plans';
 import { savePayment } from '@/db/recurring';
 import { getDb } from '@/db';
+import { MONTHLY } from '@/domain/period';
 
 const id = async (name: string) => (await findCategoryByName(name, null))!.id;
 const after = (label: string, n: number) => {
@@ -53,7 +54,7 @@ test('5.8.8 subscriptions: one in $ — its own amount, lari in brackets; a mont
       name: 'iCloud',
       amount_minor: 300,
       currency: 'USD',
-      period: 1,
+      period: MONTHLY,
       due: '2026-11-05',
     });
   });

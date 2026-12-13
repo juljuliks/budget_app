@@ -345,7 +345,7 @@ describe('5.1 a month', () => {
     expect(screen.queryByText('Зажмите категорию — операции, план, динамика, категория')).toBeNull();
   });
 
-  test('5.1.23 «＋» hides while scrolling down, back on scrolling up', async () => {
+  test('5.1.23 «＋» stays while scrolling either way', async () => {
     const list = screen.getByTestId('month-stats');
     const at = async (y: number) =>
       await fireEvent.scroll(list, {
@@ -357,7 +357,7 @@ describe('5.1 a month', () => {
       });
     expect(screen.getByLabelText('Добавить в план')).toBeTruthy();
     await at(300);
-    expect(screen.queryByLabelText('Добавить в план')).toBeNull();
+    expect(screen.getByLabelText('Добавить в план')).toBeTruthy();
     await at(100);
     expect(screen.getByLabelText('Добавить в план')).toBeTruthy();
   });
