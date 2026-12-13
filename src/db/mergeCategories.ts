@@ -4,6 +4,7 @@ import { Category, findCategoryByName, isSystemCategory, listCategories } from '
 import { currentYm, deleteFund, NormPeriod, planConverter, PlanKind } from './plans';
 import { placeholders } from './sql';
 import { moveParts } from './parts';
+import type { Db } from './types';
 
 /** How a merged category is planned: a limit with its spending pattern, or an obligatory payment. */
 /** How the merged item is planned; a regular payment within the month — its days too (`every`, `weekdays`) */
@@ -107,12 +108,7 @@ export async function mergeCategories(
     });
   }
 
-  // the target's emoji; without one (a category made from an operation) — the first of the others that has one
-  const emojis = await db.all<{ id: number; emoji: string | null }>(
-    `SELECT id, emoji FROM categories WHERE id IN (${marks})`,
-    all,
-  );
-  const emoji = all.map((id) => emojis.find((c) => c.id === id)?.emoji?.trim()).find(Boolean) ?? null;
+  const emoji = await mergedEmoji(db, all);
 
   const sourceMarks = placeholders(sources.length);
   await db.transaction(async (tx) => {
@@ -171,21 +167,32 @@ export async function mergeCategories(
         ],
       );
     }
-    const usage = await tx.get<{ n: number }>(
-      `SELECT coalesce(sum(usage_count), 0) AS n FROM category_usage WHERE category_id IN (${marks})`,
-      all,
-    );
-    await tx.run(`DELETE FROM category_usage WHERE category_id IN (${marks})`, all);
-    await tx.run('INSERT INTO category_usage (category_id, usage_count) VALUES (?, ?)', [targetId, usage?.n ?? 0]);
-    await tx.run('UPDATE categories SET name = ?, type_id = ?, emoji = ? WHERE id = ?', [
-      name.trim(),
-      typeId,
-      emoji,
-      targetId,
-    ]);
+    await moveUsage(tx, all, targetId);
+    const own = [name.trim(), typeId, emoji, targetId];
+    await tx.run('UPDATE categories SET name = ?, type_id = ?, emoji = ? WHERE id = ?', own);
     // nothing refers to them any more: gone, not just hidden
     await tx.run(`DELETE FROM categories WHERE id IN (${sourceMarks})`, sources);
   });
+}
+
+/** The target's emoji; without one (a category made from an operation) — the first of the others' that has one. */
+async function mergedEmoji(db: Db, all: number[]) {
+  const emojis = await db.all<{ id: number; emoji: string | null }>(
+    `SELECT id, emoji FROM categories WHERE id IN (${placeholders(all.length)})`,
+    all,
+  );
+  return all.map((id) => emojis.find((c) => c.id === id)?.emoji?.trim()).find(Boolean) ?? null;
+}
+
+/** How often they were picked, added up on the target (the order of the pickers). */
+async function moveUsage(tx: Db, all: number[], targetId: number) {
+  const marks = placeholders(all.length);
+  const usage = await tx.get<{ n: number }>(
+    `SELECT coalesce(sum(usage_count), 0) AS n FROM category_usage WHERE category_id IN (${marks})`,
+    all,
+  );
+  await tx.run(`DELETE FROM category_usage WHERE category_id IN (${marks})`, all);
+  await tx.run('INSERT INTO category_usage (category_id, usage_count) VALUES (?, ?)', [targetId, usage?.n ?? 0]);
 }
 
 /** What the merge sheet offers: the categories' this-month plan items (kind, pattern, amount in its currency). */
