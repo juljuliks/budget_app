@@ -1,6 +1,7 @@
 // After a flow (tests/e2e/run.sh): what the database pulled from the emulator must hold.
 // Usage: node dist-e2e/tests/e2e/verify.js <flow name> app.db
 import Database from 'better-sqlite3';
+import { MIGRATIONS } from '../../src/db/migrations';
 
 const [flow, file] = process.argv.slice(2);
 // a copy pulled from the emulator (with its -wal next to it): opened writable so the WAL is read
@@ -78,6 +79,42 @@ switch (flow) {
       { c: want, s: 'rule' },
     );
     expect('the merchant got it', ruleOf('NEWSHOP'), want);
+    break;
+  }
+  case 'upgrade':
+  case 'restore': {
+    // v1.0.141's database (schema 64) migrated by this build on the device — the app's own (upgrade) or restored from
+    // a copy (restore): nothing lost
+    const one = (sql: string) => db.prepare(sql).get();
+    expect('migrated to the current schema', one('PRAGMA user_version'), { user_version: MIGRATIONS.length });
+    expect('every operation, every amount', one('SELECT count(*) AS n, sum(amount_minor) AS s FROM transactions'), {
+      n: 31,
+      s: 737000,
+    });
+    expect(
+      'the split operation: its note and its part',
+      one(
+        "SELECT t.note, t.amount_minor AS a, p.amount_minor AS part, c.name AS cat FROM transactions t JOIN transaction_parts p ON p.tx_id = t.id JOIN categories c ON c.id = p.category_id WHERE t.raw_merchant = 'MEGAMART'",
+      ),
+      { note: 'носки и молоко', a: 5000, part: 2000, cat: 'Одежда' },
+    );
+    expect(
+      'the subscription: monthly, its day',
+      one(
+        "SELECT name, amount_minor AS a, period_unit AS unit, due FROM recurring_payments WHERE merchant_key = 'NETFLIX.COM'",
+      ),
+      { name: 'Netflix', a: 3000, unit: 'month', due: '2027-01-10' },
+    );
+    expect(
+      'the fund',
+      one('SELECT c.name, f.target_minor AS t, f.due FROM funds f JOIN categories c ON c.id = f.category_id'),
+      { name: 'Одежда', t: 60000, due: '2027-02-28' },
+    );
+    expect('the plans of both months', db.prepare('SELECT ym, count(*) AS n FROM plan_items GROUP BY ym').all(), [
+      { ym: '2026-11', n: 3 },
+      { ym: '2026-12', n: 5 },
+    ]);
+    expect("the merchants' categories", [ruleOf('SPAR'), ruleOf('ZARA')], ['Продукты', 'Одежда']);
     break;
   }
   case 'lock-start':

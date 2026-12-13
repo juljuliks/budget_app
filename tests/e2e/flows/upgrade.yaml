@@ -1,0 +1,23 @@
+# 9.3: the app updated over an older version's database (v1.0.141, schema 64) — it opens, every operation and its split,
+# note and categories are there; the database is checked by verify.ts.
+appId: com.budgetapp
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Меню'
+    timeout: 60000
+# the split operation, found by the search: both its categories in the row
+- tapOn: 'Поиск.*'
+- inputText: 'MEGAMART'
+- pressKey: Enter
+- tapOn: '.*Продукты \+ 👕 Одежда.*'
+- extendedWaitUntil:
+    visible: 'носки и молоко'
+    timeout: 15000
+- back
+- tapOn: 'Статистика'
+# the month's stats draw on the migrated plan (whichever month the emulator is in)
+- extendedWaitUntil:
+    visible: 'Потрачено'
+    timeout: 15000
+- assertVisible: 'Траты'

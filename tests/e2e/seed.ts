@@ -10,6 +10,15 @@ import { base, done, empty, lateFund, planned } from './seeds';
 
 setRatesFetcher(async () => []);
 
+/**
+ * Databases written by an older version and kept as files (tests/e2e/fixtures): the flow starts from the file as it is.
+ * v1.0.141.db — schema 64, made by that version's own code (its `planned`, a fund, a subscription, a split operation
+ * with a note): `git worktree add <dir> v1.0.141`, the script in tests/e2e/fixtures/README.md.
+ */
+const FIXTURES: Record<string, string> = {
+  upgrade: 'tests/e2e/fixtures/v1.0.141.db',
+};
+
 /** Databases of their own, by flow name; any other flow starts from `base`. */
 const SEEDS: Record<string, () => Promise<void>> = {
   'sms-receive': empty,
@@ -19,6 +28,11 @@ const SEEDS: Record<string, () => Promise<void>> = {
 
 async function main(flow: string, out: string) {
   if (fs.existsSync(out)) fs.unlinkSync(out);
+  if (FIXTURES[flow]) {
+    fs.copyFileSync(FIXTURES[flow], out);
+    console.log(`e2e database for ${flow}: ${out} (${FIXTURES[flow]})`);
+    return;
+  }
   await useDb(openDatabase(out));
   await (SEEDS[flow] ?? base)();
   await done();

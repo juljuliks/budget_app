@@ -1,0 +1,38 @@
+# 9.9.3: «Восстановить из копии» → «Из файла» → the system picker, Downloads → the copy → «Восстановить из копии?» →
+# «Восстановить» → the app reloads on the copy's data (an older version's copy: migrated); the database by verify.ts.
+appId: com.budgetapp
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Меню'
+    timeout: 60000
+- assertNotVisible: 'MEGAMART'
+- tapOn: 'Меню'
+- tapOn: 'Настройки'
+- tapOn: 'Приложение'
+- scrollUntilVisible:
+    element: 'Резервная копия'
+    timeout: 10000
+- tapOn: 'Резервная копия'
+- tapOn: 'Восстановить из копии'
+- tapOn: 'Из файла'
+# the system picker (DocumentsUI): opens on «Recent», the copy is in Downloads
+- tapOn: 'Show roots'
+- tapOn: 'Downloads'
+- tapOn: 'budget-e2e-copy.db'
+- extendedWaitUntil:
+    visible: 'Восстановить из копии\?'
+    timeout: 15000
+- tapOn: 'Восстановить'
+# reloaded: the operations of the copy
+- extendedWaitUntil:
+    visible: 'Меню'
+    timeout: 60000
+# found by the search (the list may still be loading its pages while scrolled)
+- tapOn: 'Поиск.*'
+- inputText: 'MEGAMART'
+- pressKey: Enter
+- tapOn: '.*Продукты \+ 👕 Одежда.*'
+- extendedWaitUntil:
+    visible: 'носки и молоко'
+    timeout: 15000
