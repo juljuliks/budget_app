@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Segmented from '@/shared/ui/Segmented';
 import { colors } from '@/shared/theme/theme';
 import AppTab from './parts/AppTab';
@@ -24,8 +25,10 @@ const TABS = [
 export default function SettingsScreen() {
   const open = useIsFocused();
   const [tab, setTab] = useState<Tab>('budget');
+  // edge-to-edge: the system's navigation bar is over the page's bottom
+  const bottom = useSafeAreaInsets().bottom;
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingBottom: bottom }]}>
       <Segmented options={TABS} value={tab} onChange={setTab} style={styles.tabs} />
       {tab === 'budget' ? <BudgetTab open={open} /> : tab === 'banks' ? <BanksTab /> : <AppTab open={open} />}
     </ScrollView>
@@ -34,6 +37,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
+  // the tab fills the page: «Приложение» keeps its version at the bottom
   content: { flexGrow: 1 },
   tabs: { marginHorizontal: space[16], marginTop: space[12], marginBottom: space[12] },
 });

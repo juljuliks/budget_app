@@ -43,8 +43,6 @@ const styles = StyleSheet.create({
   box: {
     paddingVertical: space[14],
     paddingHorizontal: space[20],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   version: { fontSize: font.meta, color: colors.muted, textAlign: 'center' },
   button: { marginTop: space[12] },
