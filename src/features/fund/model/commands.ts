@@ -1,6 +1,6 @@
 // A fund made or changed on its category's page; turned off: asked first, what it saved goes to this month's savings,
 // "Отменить" in the toast puts it back.
-import { currentYm, deleteFund, FundInput, fundThisMonth, restoreFund, setFund } from '@/db/plans';
+import { currentYm, deleteFund, Fund, FundInput, fundThisMonth, madeNow, restoreFund, setFund } from '@/db/plans';
 import { emitTransactionsChanged } from '@/domain/events';
 import { formatWithCurrency } from '@/shared/lib/money';
 import { dayTitle, MONTHS_GEN } from '@/shared/lib/dates';
@@ -57,25 +57,30 @@ export async function askFundOff(categoryId: number, label: string, onDone: () =
     onDone();
     return;
   }
-  confirmDeleteFund(categoryId, label, m.saved, m.fund.currency, onDone);
+  confirmDeleteFund(categoryId, label, m.saved, m.fund, onDone);
 }
 
 /**
- * "Выключить копилку «🏖 Отпуск»?": what it has goes to the savings of `ym` (or the current month).
- * Pass `ym` when deleting from a past month's plan so the item is removed from that month too.
+ * "Выключить копилку «🏖 Отпуск»?": what it has goes to the savings of `ym` (or the current month); made in this month —
+ * the category's plan as before it. Pass `ym` when deleting from a past month's plan so the item is removed from that
+ * month too.
  */
 export function confirmDeleteFund(
   categoryId: number,
   label: string,
   saved: number,
-  currency: string,
+  fund: Pick<Fund, 'currency' | 'since_ym'>,
   onDone: () => void,
   ym?: string,
 ) {
+  const kept = madeNow(fund, ym)
+    ? 'Копилка сделана в этом месяце — план категории станет таким, как до неё. '
+    : saved > 0
+      ? `Накоплено ${formatWithCurrency(saved, fund.currency)} — они уйдут в ${savingsOf(ym)}. `
+      : '';
   sheetAlert(
     `Выключить копилку «${label}»?`,
-    `${saved > 0 ? `Накоплено ${formatWithCurrency(saved, currency)} — они уйдут в ${savingsOf(ym)}. ` : ''}` +
-      'Траты категории снова будут из бюджета месяца, взноса в плане больше не будет.',
+    `${kept}Траты категории снова будут из бюджета месяца, взноса в плане больше не будет.`,
     [
       { text: 'Отмена', style: 'cancel' },
       {
@@ -97,11 +102,12 @@ export function changeFundGoal(
   categoryId: number,
   label: string,
   was: FundInput,
-  now: Partial<Pick<FundInput, 'due' | 'target_minor'>>,
+  now: Pick<FundInput, 'due'> | Pick<FundInput, 'target_minor'>,
 ) {
-  const done = now.due
-    ? `Копилка «${label}» — к ${dayTitle(now.due)}`
-    : `Копилка «${label}» — ${formatWithCurrency(now.target_minor ?? 0, was.currency)}`;
+  const done =
+    'due' in now
+      ? `Копилка «${label}» — к ${dayTitle(now.due)}`
+      : `Копилка «${label}» — ${formatWithCurrency(now.target_minor, was.currency)}`;
   setFund(currentYm(), categoryId, { ...was, ...now })
     .then(() => {
       emitTransactionsChanged();

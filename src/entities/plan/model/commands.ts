@@ -16,7 +16,7 @@ import type { Currency } from '@/db/fx';
 import type { Period } from '@/domain/period';
 import type { NormPeriod, PlanKind } from '@/db/plans';
 import { getCategory } from '@/db/categories';
-import { categoryPayment, savePayment, startSaving, stopSaving, turnRecurring } from '@/db/recurring';
+import { categoryPayment, leaveRecurring, savePayment, startSaving, stopSaving, turnRecurring } from '@/db/recurring';
 import type { SavingChoice } from './usePaymentSaving';
 import { emitTransactionsChanged } from '@/domain/events';
 
@@ -130,6 +130,6 @@ export async function resumeSubscriptions(categoryId: number): Promise<void> {
 
 /** The category's repeating payments off (what they saved goes to this month's savings). */
 export async function stopRecurring(categoryId: number): Promise<void> {
-  await turnRecurring(categoryId, false);
+  await leaveRecurring(categoryId);
   emitTransactionsChanged();
 }

@@ -1,4 +1,4 @@
-// 6.7.18–6.7.21 A subscription changed in its sheet and changed back by hand: the database as before (`dbState`). Today:
+// 6.7.18–6.7.22 A subscription changed in its sheet and changed back by hand: the database as before (`dbState`). Today:
 // 15 October 2026; the seed `planned` (budget 3 000 ₾, «📺 Подписки» 30 ₾) and the subscription Netflix (NETFLIX.COM) 30 ₾
 // every month, charged on the 10th, the next 10 November; a year one Spotify 120 ₾ next 25 August 2027.
 // covers: features/recurring-payments
@@ -151,6 +151,34 @@ describe('6.7 round trips: a subscription changed and changed back', () => {
     await tap('Подписка: Spotify');
     await tap('Да, каждый месяц');
     expect(await screen.findByText(/^Да, по .* в месяц$/)).toBeTruthy();
+    await tap('Сохранить');
+    expect(await screen.findByText('Spotify — следующее списание 25 августа')).toBeTruthy();
+    expect(await dbState(IGNORE)).toEqual(before);
+  });
+
+  test("6.7.22: a year one with something saved: «Нет» (it goes to October's savings), then «Да» again — as before", async () => {
+    await openApp(async () => {
+      await seed();
+      // saved up for since September, «Уже отложено» 10 ₾: turned off, it goes to October's savings
+      const db = await getDb();
+      const id = (await db.get<{ id: number }>("SELECT id FROM recurring_payments WHERE name = 'Spotify'"))!.id;
+      await startSaving(id, 1000, '2026-09');
+    });
+    const before = await dbState(IGNORE);
+    await tap('Статистика');
+    await tap('📺 Предстоящие подписки');
+    await tap('Подписка: Spotify');
+    await tap('Нет, весь платёж в августе 2027');
+    await tap('Сохранить');
+    await tap('Не откладывать');
+    expect(await screen.findByText(/^Spotify — без откладывания, .* в сбережениях октября$/)).toBeTruthy();
+    await openPlanOf('📺 Подписки');
+    await tap('Перейти: Предстоящие подписки ›');
+    await tap('Подписка: Spotify');
+    await tap('Да, каждый месяц');
+    // what it had, not «Уже отложено» again: it is back, not counted twice
+    expect(await screen.findByText(/^Отложено 20.₾ из 120.₾\.$/)).toBeTruthy();
+    expect(screen.queryByLabelText('Уже отложено')).toBeNull();
     await tap('Сохранить');
     expect(await screen.findByText('Spotify — следующее списание 25 августа')).toBeTruthy();
     expect(await dbState(IGNORE)).toEqual(before);

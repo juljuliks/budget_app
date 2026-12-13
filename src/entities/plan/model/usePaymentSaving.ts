@@ -1,9 +1,10 @@
 // The repeating payment sheet's "Откладывать каждый месяц?": asked when it is charged less often than monthly (not a
 // one-off one: what is left after its charge would have nowhere to go); a new one
-// saves by default. Already saving — what it has; turning it on — "Уже отложено". The month's contribution as a fund's.
+// saves by default. Already saving — what it has; turning it on — "Уже отложено" (turned off this month — what it had:
+// it is back). The month's contribution as a fund's.
 import { useEffect, useState } from 'react';
 import { contributionOf, currentYm, monthsBetween } from '@/db/plans';
-import { openSaving, savedNow } from '@/db/recurring';
+import { openSaving, savedNow, savingClosedIn } from '@/db/recurring';
 import { Period, rarerThanMonthly } from '@/domain/period';
 import { parseAmountOrZero } from '@/shared/lib/money';
 
@@ -22,21 +23,23 @@ export function usePaymentSaving(
 ) {
   const [save, setSave] = useState(false);
   const [start, setStart] = useState('');
-  const [had, setHad] = useState<{ saving: boolean; balance: number } | null>(null);
+  // `back`: turned off this month — turned on, it is back with `balance` (what it had)
+  const [had, setHad] = useState<{ saving: boolean; back: boolean; balance: number } | null>(null);
 
   useEffect(() => {
     if (!target) return undefined;
     setStart('');
     if (target.id === undefined) {
-      setHad({ saving: false, balance: 0 });
+      setHad({ saving: false, back: false, balance: 0 });
       setSave(true);
       return undefined;
     }
     let live = true;
-    Promise.all([openSaving(target.id), savedNow(target.id)])
-      .then(([open, balance]) => {
+    Promise.all([openSaving(target.id), savedNow(target.id), savingClosedIn(target.id, currentYm())])
+      .then(([open, balance, closed]) => {
         if (live) {
-          setHad({ saving: !!open, balance });
+          const back = !open && !!closed;
+          setHad({ saving: !!open, back, balance: back ? (closed.released_minor ?? 0) : balance });
           setSave(!!open);
         }
       })
@@ -48,7 +51,7 @@ export function usePaymentSaving(
 
   const offered = rarerThanMonthly(period);
   const on = offered && save;
-  const startMinor = had?.saving ? had.balance : (parseAmountOrZero(start) ?? 0);
+  const startMinor = had?.saving || had?.back ? had.balance : (parseAmountOrZero(start) ?? 0);
   const nowYm = currentYm();
   const contribution =
     on && due && amount !== null ? contributionOf({ target_minor: amount, due }, nowYm, startMinor) : null;
@@ -72,6 +75,6 @@ export function usePaymentSaving(
     contribution,
     months,
     choice,
-    startBad: !had?.saving && on && parseAmountOrZero(start) === null,
+    startBad: !had?.saving && !had?.back && on && parseAmountOrZero(start) === null,
   };
 }

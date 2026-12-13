@@ -79,7 +79,8 @@ export async function undoRecurring(u: RecurringUndo, nowYm = currentYm()): Prom
 }
 
 /** A category with repeating payments taken out of the plan from `ym` on: its items there as they were, and it turned off. */
-export type RemovedRecurring = { rows: Array<Record<string, SqlParam>>; off: RecurringUndo | null };
+type Rows = Array<Record<string, SqlParam>>;
+export type RemovedRecurring = { rows: Rows; skips: Rows; off: RecurringUndo | null };
 
 /**
  * "Убрать из плана" of a category with repeating payments: they are off (as turnRecurring — what they saved goes to this
@@ -91,25 +92,42 @@ export async function removeRecurringFrom(
   nowYm = currentYm(),
 ): Promise<RemovedRecurring> {
   const db = await getDb();
-  const rows = await db.all<Record<string, SqlParam>>('SELECT * FROM plan_items WHERE category_id = ? AND ym >= ?', [
-    categoryId,
-    ym,
-  ]);
+  const from = (table: string) =>
+    db.all<Rows[number]>(`SELECT * FROM ${table} WHERE category_id = ? AND ym >= ?`, [categoryId, ym]);
+  const [rows, skips] = [await from('plan_items'), await from('plan_skips')];
   const off = await turnRecurring(categoryId, false, nowYm);
   await db.run('DELETE FROM plan_items WHERE category_id = ? AND ym >= ?', [categoryId, ym]);
   await db.run('DELETE FROM plan_skips WHERE category_id = ? AND ym >= ?', [categoryId, ym]);
-  return { rows, off };
+  return { rows, skips, off };
 }
 
-/** "Отменить" after removeRecurringFrom: its items back as they were, its repeating payments on. */
+/** "Отменить" after removeRecurringFrom: its items (and months skipped) back as they were, its repeating payments on. */
 export async function restoreRecurring(r: RemovedRecurring, nowYm = currentYm()): Promise<void> {
   const db = await getDb();
-  for (const row of r.rows) {
-    const cols = Object.keys(row);
-    await db.run(
-      `INSERT OR IGNORE INTO plan_items (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-      cols.map((c) => row[c]),
-    );
-  }
+  for (const [table, rows] of [
+    ['plan_items', r.rows],
+    ['plan_skips', r.skips],
+  ] as const)
+    for (const row of rows) {
+      const cols = Object.keys(row);
+      await db.run(
+        `INSERT OR IGNORE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+        cols.map((c) => row[c]),
+      );
+    }
   if (r.off) await undoRecurring(r.off, nowYm);
+}
+
+/**
+ * Another kind picked for a category with repeating payments: they are off (as turnRecurring); its own payment made
+ * from this month on is gone too (no month before counted it: picking the kind back makes it anew, nothing left of it).
+ */
+export async function leaveRecurring(categoryId: number, nowYm = currentYm()): Promise<void> {
+  await turnRecurring(categoryId, false, nowYm);
+  await (
+    await getDb()
+  ).run(
+    'DELETE FROM recurring_payments WHERE category_id = ? AND merchant_key IS NULL AND deleted_at IS NULL AND since_ym >= ?',
+    [categoryId, nowYm],
+  );
 }

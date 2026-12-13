@@ -112,7 +112,7 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     expect((await cat('Продукты')).emoji).toBeNull();
   });
 
-  test('4.2.5: the color — the free ones offered, "Авто" a new one each time, saved', async () => {
+  test('4.2.5: the color — the free ones offered, saved; "Авто" — none of its own (its section\'s shades)', async () => {
     await tap('🛒 Продукты');
     const offered = await waitFor(() => swatches().map(swatchColor));
     expect(offered.length).toBeGreaterThan(1);
@@ -126,18 +126,41 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     // another category: the one taken by Продукты isn't offered
     await tap('👕 Одежда');
     await waitFor(() => expect(swatches().map(swatchColor)).not.toContain(offered[1]));
-    // "Авто": a color of its own, another on each press, not a taken one
-    const picked = () => swatchColor(swatches().find((n) => n.props.accessibilityState?.selected)!);
-    await tap('Цвет автоматически');
-    const first = picked();
-    await tap('Цвет автоматически');
-    const second = picked();
-    expect(first).toBeTruthy();
-    expect(second).not.toBe(first);
-    expect([first, second]).not.toContain(offered[1]);
+    // "Авто": no color of its own — the shades of its section
+    await tap(swatches()[0]);
     await tap('Сохранить');
     await screen.findByText('Категория «👕 Одежда» сохранена');
-    expect((await q<{ color: string }>("SELECT color FROM categories WHERE name = 'Одежда'"))[0].color).toBe(second);
+    await tap('👕 Одежда');
+    await waitFor(() => expect(swatches().some((n) => n.props.accessibilityState?.selected)).toBe(true));
+    await tap('Цвет автоматически');
+    expect(screen.getByLabelText('Цвет автоматически').props.accessibilityState).toMatchObject({ selected: true });
+    expect(swatches().some((n) => n.props.accessibilityState?.selected)).toBe(false);
+    await tap('Сохранить');
+    await screen.findByText('Категория «👕 Одежда» сохранена');
+    expect(
+      (await q<{ color: string | null }>("SELECT color FROM categories WHERE name = 'Одежда'"))[0].color,
+    ).toBeNull();
+  });
+
+  test("4.2.5a: «Свой цвет» — the picker's color among the swatches, picked; «Новый раздел» made on its page — picked; saved", async () => {
+    await tap('👕 Одежда');
+    await tap('Свой цвет');
+    await tap('Выбрать');
+    // not one of those offered: first among them, picked
+    await waitFor(() => expect(swatches()[0].props.accessibilityState).toMatchObject({ selected: true }));
+    const own = swatchColor(swatches()[0]);
+    await tap('Новый раздел');
+    await fireEvent.changeText(await screen.findByPlaceholderText('Например, Хобби'), 'Гардероб');
+    await tap('Создать');
+    expect(await screen.findByText('Раздел «Гардероб» создан')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Гардероб', selected: true })).toBeTruthy());
+    await tap('Сохранить');
+    await screen.findByText(/^Категория «.*Одежда» сохранена$/);
+    expect(
+      await q(
+        "SELECT c.color, t.name FROM categories c JOIN category_types t ON t.id = c.type_id WHERE c.name = 'Одежда'",
+      ),
+    ).toEqual([{ color: own, name: 'Гардероб' }]);
   });
 
   test('4.2.11 "Показать операции": the operations of it; back returns here', async () => {

@@ -78,6 +78,17 @@ export async function openSaving(subId: number, db?: Db): Promise<Saving | null>
   return r ? asSaving(r) : null;
 }
 
+/** The repeating payment's saving turned off in `ym` (what it had is that month's savings): turned on again — it is back. */
+export async function savingClosedIn(subId: number, ym: string, db?: Db): Promise<Saving | null> {
+  db ??= await getDb();
+  const r = await db.get<Row>(
+    `SELECT ${COLUMNS} FROM payment_savings v JOIN recurring_payments s ON s.id = v.payment_id
+    WHERE v.payment_id = ? AND v.closed_ym = ? ORDER BY v.id DESC LIMIT 1`,
+    [subId, ym],
+  );
+  return r ? asSaving(r) : null;
+}
+
 /** The saving month by month up to `until` (a closed one: the month before it was closed). */
 export async function savingLedger(
   v: Saving,

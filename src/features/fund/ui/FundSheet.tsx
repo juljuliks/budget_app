@@ -104,9 +104,7 @@ export default function FundSheet({ categoryId, label, onClose, onEdit, ym }: Pr
               title="Выключить копилку"
               danger
               variant="secondary"
-              onPress={() =>
-                confirmDeleteFund(card.fund.category_id, label, card.saved, card.fund.currency, onClose, ym)
-              }
+              onPress={() => confirmDeleteFund(card.fund.category_id, label, card.saved, card.fund, onClose, ym)}
             />
           </View>
         </SheetScrollView>

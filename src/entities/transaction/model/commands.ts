@@ -16,6 +16,7 @@ import { setTransactionImpulse, setTransactionMood } from '@/db/impulse';
 import type { Mood } from '@/domain/moods';
 import { getParts, splitTransaction, TxPart, unsplitTransactions } from '@/db/parts';
 import { emitTransactionsChanged } from '@/domain/events';
+import { followMerchantAgain } from '@/categorize/rules';
 
 export async function saveTransactionAmount(id: number, amountMinor: number, currency: string) {
   await setTransactionAmount(id, amountMinor, currency);
@@ -38,6 +39,8 @@ export async function splitOperation(id: number, categoryId: number, parts: TxPa
 export async function unsplitOperation(id: number): Promise<TxPart[]> {
   const parts = await getParts(id);
   await unsplitTransactions([id]);
+  // its own category its merchant's: it follows the merchant again
+  await followMerchantAgain([id]);
   emitTransactionsChanged();
   return parts;
 }

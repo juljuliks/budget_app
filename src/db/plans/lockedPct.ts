@@ -9,8 +9,9 @@ import { LOCKED_AMOUNT_KEY, LOCKED_PCT_KEY, relockMonth } from './locked';
 
 /**
  * Saves the % and applies it at once to the current and coming months and to the past ones not closed yet («Итоги
- * месяца» not done; a closed one keeps the % it had). What is set aside in all doesn't change, only how it is split: less
- * — the rest goes to «Сэкономлено»; more — 🔒 grows by what is free in the plan, never past it (the plan stays in the budget).
+ * месяца» not done; a closed one keeps the % it had; so does one with its own, ✏️ in its budget). What is set aside in
+ * all doesn't change, only how it is split: less — the rest goes to «Сэкономлено»; more — 🔒 grows by what is free in
+ * the plan, never past it (the plan stays in the budget).
  */
 export async function setLockedPct(pct: number, nowYm = currentYm()): Promise<void> {
   const db = await getDb();
@@ -32,12 +33,16 @@ export async function setLockedPct(pct: number, nowYm = currentYm()): Promise<vo
   }
 }
 
-/** The months a change in the settings applies to: the current and coming ones, the past ones not closed. */
+/**
+ * The months a change in the settings applies to: the current and coming ones, the past ones not closed — but not one
+ * with a 🔒 of its own (✏️ in its budget).
+ */
 async function settingMonths(nowYm: string): Promise<string[]> {
   const db = await getDb();
   return (
     await db.all<{ ym: string }>(
-      `SELECT ym FROM plan_months WHERE ym >= ? OR ym NOT IN (SELECT ym FROM month_closes WHERE closed_at IS NOT NULL) ORDER BY ym`,
+      `SELECT ym FROM plan_months WHERE (ym >= ? OR ym NOT IN (SELECT ym FROM month_closes WHERE closed_at IS NOT NULL))
+        AND locked_own = 0 ORDER BY ym`,
       [nowYm],
     )
   ).map((m) => m.ym);

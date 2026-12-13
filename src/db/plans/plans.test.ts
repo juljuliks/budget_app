@@ -345,6 +345,23 @@ describe('«🔒 Отложить сразу», % of the budget', () => {
     expect((await getPlanBudget(M2))!.locked_minor).toBe(45000);
   });
 
+  test("✏️ in a month's budget: its own % or amount — a new value in the settings leaves it; the settings' own — follows it", async () => {
+    const { setLockedAmount } = require('@/db/plans');
+    await setLockedPct(10, NOW);
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, undefined, undefined, 20);
+    await setPlanBudget(M2, 200000, 'GEL', undefined, undefined, undefined, undefined, 10);
+    await setLockedPct(0, NOW);
+    expect(await row(M1)).toMatchObject({ p: 20 });
+    expect(await row(M2)).toMatchObject({ p: 0 });
+    // an amount of its own: kept too; the settings' amount typed — follows it
+    await setPlanBudget(M1, 200000, 'GEL', undefined, undefined, 5000);
+    await setLockedAmount(7000, 'GEL', NOW);
+    await setPlanBudget(M2, 200000, 'GEL', undefined, undefined, 7000);
+    await setLockedPct(10, NOW);
+    expect(await row(M1)).toMatchObject({ l: 5000, p: null });
+    expect(await row(M2)).toMatchObject({ p: 10 });
+  });
+
   test('not set: nothing locked, the month has no %', async () => {
     expect(await lockedPctSetting()).toBeNull();
     await setPlanBudget(M1, 200000, 'GEL');

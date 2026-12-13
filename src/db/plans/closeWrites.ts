@@ -97,8 +97,14 @@ export async function answerClose(ym: string, patch: Partial<CloseAnswers>, nowY
   ]);
   // the overspend answered again: covered in today's order
   if ('over_cover' in patch) await db.run('UPDATE month_closes SET locked_cover = 0 WHERE ym = ?', [ym]);
+  // no "Сбережения" step any more (what was left carried on, nothing else to put aside): the answer to "Сколько
+  // удалось отложить?" goes too — asked again, it is answered anew
+  let c = await monthClose(ym, nowYm);
+  if (!c.steps.includes('savings') && (c.answers.saved !== null || c.answers.saved_minor !== null)) {
+    await db.run('UPDATE month_closes SET saved = NULL, saved_minor = NULL WHERE ym = ?', [ym]);
+    c = await monthClose(ym, nowYm);
+  }
   // what was put aside laid out again by itself (a split by hand is gone with a new answer)
-  const c = await monthClose(ym, nowYm);
   await writeFunds(ym, c.auto ? c.auto.funds : null, nowYm);
   await keepCarry(ym, nowYm);
 }

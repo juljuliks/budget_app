@@ -17,8 +17,10 @@ export async function setMerchantCategory(id: string, categoryId: number | null,
 
 /** setMerchantCategory's writes, inside the transaction `db`. */
 async function writeMerchantCategory(db: Db, id: string, categoryId: number | null, past: 'change' | 'keep') {
-  // one category of its own: no longer of different ones
+  // one category of its own: no longer of different ones (their list goes: on again, it is made anew)
+  const wasMixed = !!(await db.get('SELECT 1 FROM mixed_merchants WHERE merchant_key = ?', [id]));
   await db.run('DELETE FROM mixed_merchants WHERE merchant_key = ?', [id]);
+  await db.run('DELETE FROM merchant_categories WHERE merchant_key = ?', [id]);
   if (past === 'keep')
     await db.run(
       `UPDATE transactions SET category_source = 'user' WHERE merchant_key = ? AND category_source = 'rule'`,
@@ -36,7 +38,15 @@ async function writeMerchantCategory(db: Db, id: string, categoryId: number | nu
     return;
   }
   await createRule('exact', id, categoryId, db);
-  if (past === 'change') await backfillRule('exact', id, categoryId, db);
+  if (past !== 'change') return;
+  await backfillRule('exact', id, categoryId, db);
+  // of different categories till now: its operations in this one follow it again (turning them on made them their own)
+  if (wasMixed)
+    await db.run(
+      `UPDATE transactions SET category_source = 'rule' WHERE merchant_key = ? AND category_id = ? AND category_source = 'user'
+        AND ${merchantSpendingSql()}`,
+      [id, categoryId],
+    );
 }
 
 /** A merchant's operations that follow its category (not the manual choices): how many, per currency how much. */
@@ -61,13 +71,14 @@ export async function merchantFollowers(
  * Marks a merchant as of different categories (on) or not (off). On, the first time: its category goes, its operations
  * keep theirs (those that followed it become their own), and its list starts with the categories they had, the most
  * used first — that one is the primary category new operations get. Off: new operations arrive without a category
- * until one is picked. Turning it on again does not touch the list or the operations.
+ * until one is picked, the list goes (on again — made anew from its operations).
  */
 export async function setMerchantMixed(id: string, on: boolean) {
   const db = await getDb();
   await db.transaction(async (tx) => {
     if (!on) {
       await tx.run('DELETE FROM mixed_merchants WHERE merchant_key = ?', [id]);
+      await tx.run('DELETE FROM merchant_categories WHERE merchant_key = ?', [id]);
       return;
     }
     const already = await tx.get('SELECT 1 FROM mixed_merchants WHERE merchant_key = ?', [id]);

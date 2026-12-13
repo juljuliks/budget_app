@@ -348,3 +348,56 @@ test("a category's payment made from a coming month's plan starts there: none in
   expect(await item(pool, '2026-10')).toBeUndefined();
   expect(await item(pool, '2026-11')).toEqual({ a: 5000, kind: 'fixed' });
 });
+
+test('another kind picked: the repeating payments off; the own payment made from this month on is gone, an older one stays', async () => {
+  const { createCategory } = require('@/db/categories');
+  const { leaveRecurring } = require('@/db/recurring');
+  const rows = async (c: number) =>
+    (await getDb()).all<{ name: string }>(
+      'SELECT name FROM recurring_payments WHERE category_id = ? AND deleted_at IS NULL ORDER BY id',
+      [c],
+    );
+  const own = (category_id: number, name: string, since_ym: string) =>
+    savePayment({
+      category_id,
+      merchant_key: null,
+      name,
+      amount_minor: 40000,
+      currency: 'GEL',
+      period: MONTHLY,
+      due: null,
+      since_ym,
+    });
+  const clothes = await createCategory('Одежда', '👕');
+  await own(clothes, 'Одежда', '2026-10');
+  await savePayment({ ...NETFLIX, category_id: clothes, due: '2026-11-10' });
+  const rent = await createCategory('Аренда', '🏠');
+  await own(rent, 'Аренда', '2026-09');
+  await leaveRecurring(clothes);
+  await leaveRecurring(rent);
+  expect(await rows(clothes)).toEqual([{ name: 'Netflix' }]);
+  expect(await rows(rent)).toEqual([{ name: 'Аренда' }]);
+  const on = await (await getDb()).all('SELECT recurring FROM categories WHERE id IN (?, ?)', [clothes, rent]);
+  expect(on).toEqual([{ recurring: 0 }, { recurring: 0 }]);
+});
+
+test('"Убрать из плана" of a category with repeating payments: off, its items from the month on gone; "Отменить" — all back', async () => {
+  const { createCategory } = require('@/db/categories');
+  const { turnRecurring, removeRecurringFrom, restoreRecurring } = require('@/db/recurring');
+  const insurance = await createCategory('Страховка', '🛡');
+  await turnRecurring(insurance, true);
+  await savePayment({ ...NETFLIX, category_id: insurance, merchant_key: 'GPI', name: 'GPI', due: '2026-10-25' });
+  const db = await getDb();
+  await db.run("INSERT INTO plan_skips (ym, category_id) VALUES ('2026-11', ?)", [insurance]);
+  const state = async () => ({
+    items: await db.all('SELECT ym, kind, limit_minor FROM plan_items WHERE category_id = ? ORDER BY ym', [insurance]),
+    skips: await db.all('SELECT ym FROM plan_skips WHERE category_id = ?', [insurance]),
+    on: (await db.get<{ r: number }>('SELECT recurring AS r FROM categories WHERE id = ?', [insurance]))?.r,
+  });
+  const before = await state();
+  expect(before.items).not.toEqual([]);
+  const removed = await removeRecurringFrom('2026-10', insurance);
+  expect(await state()).toEqual({ items: [], skips: [], on: 0 });
+  await restoreRecurring(removed);
+  expect(await state()).toEqual(before);
+});

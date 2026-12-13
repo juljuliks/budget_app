@@ -3,7 +3,7 @@ import { currentYm } from '../db/plans';
 import { setCategoryForTransactions, setTransactionCategory } from '../db/transactions';
 import { incrementCategoryUsage } from '../db/categories';
 import { freezePastOfCategory } from '../db/categoryDeletion';
-import { createRule, backfillRule, findCategoryForMerchant, isMixedMerchant } from './rules';
+import { createRule, backfillRule, findCategoryForMerchant, followMerchantAgain, isMixedMerchant } from './rules';
 import { emitTransactionsChanged } from '../domain/events';
 import { isRememberable, REMEMBERABLE_KINDS } from '../domain/types';
 import { merchantSpendingSql, signedSpendSql } from '../db/spending';
@@ -42,6 +42,8 @@ export async function assignCategory(txId: number, categoryId: number | null, ch
       await backfillRule('exact', key, categoryId, t);
     } else {
       await setTransactionCategory(txId, categoryId, 'user', t);
+      // its merchant's category picked: it follows the merchant again
+      await followMerchantAgain([txId], t);
     }
     if (categoryId !== null) await incrementCategoryUsage(categoryId, 1, t);
   });
@@ -199,6 +201,7 @@ export async function assignCategoryToMany(
         t,
       );
     await setCategoryForTransactions(txIds, categoryId, t, keepPastIn);
+    await followMerchantAgain(txIds, t);
     for (const m of merchants) {
       await createRule('exact', m.key, categoryId!, t);
       await backfillRule('exact', m.key, categoryId!, t);

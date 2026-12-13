@@ -3,7 +3,7 @@
 // Seed: `ops` (ZARA follows «👕 Одежда»: its 2 purchases and the refund by its rule; SPAR — «🛒 Продукты») plus GLOVO of
 // different categories («☕️ Кафе и рестораны» the primary one, «🛒 Продукты»), its one operation without a category.
 // covers: screens/merchant, features/merchant-card
-import { fireEvent, within } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import { longPress, openApp, rowOf, screen, tap, openMenu } from '@tests/app/app';
 import { dbState } from '@tests/app/dbState';
 import { ops } from '@tests/e2e/seeds';
@@ -101,5 +101,28 @@ describe('3.4 round trips', () => {
     await tap('Продолжить');
     expect(await screen.findByText('«GLOVO»: разные категории')).toBeTruthy();
     expect(await dbState()).toEqual(before);
+  });
+
+  test('3.4.5: «Разные категории» on (👕 Одежда, 🛒 Продукты), then one category 👕 Одежда again — as it was, its operations follow it', async () => {
+    const before = await dbState({ ignore: RULE_ID });
+    await openMerchant('ZARA');
+    await tap('Сменить');
+    await longPress('👕 Одежда');
+    await tap('🛒 Продукты');
+    await tap('Готово');
+    await tap('Сохранить');
+    await tap('Продолжить');
+    expect(await screen.findByText('«ZARA»: разные категории')).toBeTruthy();
+    await openMerchant('ZARA');
+    await tap(within(rowOf('🛒 Продукты')).getByLabelText('Удалить: 🛒 Продукты'));
+    await tap('Сохранить');
+    expect(
+      await screen.findByText('Новые операции мерчанта будут получать её автоматически. Разные категории выключатся.'),
+    ).toBeTruthy();
+    await tap('Продолжить');
+    await waitFor(async () =>
+      expect(await (await getDb()).all('SELECT 1 FROM mixed_merchants WHERE merchant_key = ?', ['ZARA'])).toEqual([]),
+    );
+    expect(await dbState({ ignore: RULE_ID })).toEqual(before);
   });
 });

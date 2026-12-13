@@ -1,5 +1,5 @@
 // 4.6: round trips on the categories — a change made through the interface and undone by hand (not «Отменить») leaves
-// the database as it was: a category's name, emoji, section, color; a section's name.
+// the database as it was: a category's name, emoji, section, color; a section's name (its palette as it was).
 // Seed: `ops` plus two sections: «Хобби» (Развлечения, Путешествия; no palette of its own — the shades by its place) and
 // «Отдых» (empty; its palette picked, orange).
 // covers: screens/category, features/category-types, entities/category
@@ -143,6 +143,32 @@ describe('4.6 round trips', () => {
     await fireEvent.changeText(await screen.findByDisplayValue('Отпуск'), 'Отдых');
     await tap('Сохранить');
     expect(await screen.findByText('Раздел «Отдых» сохранён')).toBeTruthy();
+    expect(await dbState()).toEqual(before);
+  });
+
+  test('4.6.8: a section without a palette of its own renamed and back — still none (the shades by its place)', async () => {
+    const before = await dbState();
+    await tap('Разделы');
+    await tap('Хобби');
+    await fireEvent.changeText(await screen.findByDisplayValue('Хобби'), 'Увлечения');
+    await tap('Сохранить');
+    expect(await screen.findByText('Раздел «Увлечения» сохранён')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByDisplayValue('Увлечения')).toBeNull());
+    await tap('Увлечения');
+    await fireEvent.changeText(await screen.findByDisplayValue('Увлечения'), 'Хобби');
+    await tap('Сохранить');
+    expect(await screen.findByText('Раздел «Хобби» сохранён')).toBeTruthy();
+    expect(await dbState()).toEqual(before);
+  });
+
+  test('4.6.9: a color of its own picked, then «Авто» — none of its own again, as it was', async () => {
+    const before = await dbState();
+    await openCategory('🛒 Продукты', 'Продукты');
+    await tap(swatches()[0]);
+    await save('🛒 Продукты');
+    await openCategory('🛒 Продукты', 'Продукты');
+    await tap('Цвет автоматически');
+    await save('🛒 Продукты');
     expect(await dbState()).toEqual(before);
   });
 });

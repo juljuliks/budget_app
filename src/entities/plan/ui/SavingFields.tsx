@@ -12,7 +12,7 @@ type Props = { s: ReturnType<typeof usePaymentSaving>; amount: number | null; cu
 
 /**
  * "Откладывать каждый месяц?" of a repeating payment charged less often than monthly: "Да, по 11.67 ₾ в месяц" (as a fund:
- * the charge is paid from what was saved) / "Нет, весь платёж в марте". Turning it on — "Уже отложено"; saving — what it has.
+ * the charge is paid from what was saved) / "Нет, весь платёж в марте". Turning it on — "Уже отложено"; saving (or turned off this month) — what it has.
  */
 export default function SavingFields({ s, amount, currency, due }: Props) {
   if (!s.offered) return null;
@@ -36,12 +36,12 @@ export default function SavingFields({ s, amount, currency, due }: Props) {
     <>
       <Text style={formStyles.label}>Откладывать каждый месяц?</Text>
       <RadioGroup options={options} value={s.save ? 'yes' : 'no'} onChange={(v) => s.setSave(v === 'yes')} />
-      {s.save && s.had?.saving ? (
+      {s.save && (s.had?.saving || s.had?.back) ? (
         <Text
           style={formStyles.hint}
         >{`Отложено ${money(s.had.balance)}${amount !== null ? ` из ${money(amount)}` : ''}.`}</Text>
       ) : null}
-      {s.save && s.had && !s.had.saving ? (
+      {s.save && s.had && !s.had.saving && !s.had.back ? (
         <>
           <TextField
             label="Уже отложено (необязательно)"

@@ -7,7 +7,15 @@ import { PlanBudget } from './types';
 import { refreshFundItems, ymBefore } from './funds';
 import { refreshRecurringItem } from './recurringItems';
 import { carryItems } from './carry';
-import { fundsTaken, lockAmount, lockedAmountSetting, lockedByPct, lockedPctSetting, relockMonth } from './locked';
+import {
+  fundsTaken,
+  lockAmount,
+  lockedAmountSetting,
+  lockedByPct,
+  lockedPctSetting,
+  ownLocked,
+  relockMonth,
+} from './locked';
 
 /** The unplanned share of a budget, in its currency, with what this month covered on top of it from the plan. */
 export const unplannedOf = (
@@ -262,8 +270,10 @@ export async function setPlanBudget(
       (carry?.debt_minor ?? 0);
     if (plannable < planned) throw new OverBudgetError(plannable, planned, currency);
   }
+  const mine = await ownLocked(currency, lockedMinor, lockedPct);
   await db.transaction(async (t) => {
     await ownMonth(ym, t);
+    if (mine !== null) await t.run('UPDATE plan_months SET locked_own = ? WHERE ym = ?', [mine ? 1 : 0, ym]);
     // the months after it planned already (changed by hand too) follow it: the budget goes on as set last; a past month's
     // is history, it doesn't move the others
     const months = (

@@ -28,6 +28,17 @@ export async function lockedSetting(db?: Db): Promise<LockedSetting> {
   return pct === null ? null : { kind: 'pct', pct };
 }
 
+/**
+ * 🔒 typed in a month's budget (✏️): its own (true) unless it is the settings' — a new value in the settings leaves its
+ * own; null — not typed.
+ */
+export async function ownLocked(currency: string, minor?: number, pct?: number): Promise<boolean | null> {
+  if (minor === undefined && pct === undefined) return null;
+  const s = await lockedSetting();
+  if (minor !== undefined) return !(s?.kind === 'amount' && s.minor === minor && s.currency === currency);
+  return !(s?.kind === 'pct' && s.pct === pct);
+}
+
 /** The % set in the settings; null — not set (not the same as 0%). */
 export async function lockedPctSetting(db?: Db): Promise<number | null> {
   const v = await getSetting(LOCKED_PCT_KEY, db);

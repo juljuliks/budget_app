@@ -78,3 +78,23 @@ export async function backfillRule(matchType: MatchType, pattern: string, catego
 }
 
 export default { findCategoryForMerchant, isMixedMerchant, createRule, backfillRule };
+
+/**
+ * Operations given their merchant's category by hand (picked again, or a split taken off): they follow it again, as if
+ * its rule had picked it (category_source 'rule'). A merchant of different categories has none to follow.
+ */
+export async function followMerchantAgain(txIds: number[], db?: Db) {
+  if (txIds.length === 0) return;
+  db ??= await getDb();
+  const rows = await db.all<{ id: number; merchant_key: string; category_id: number }>(
+    `SELECT id, merchant_key, category_id FROM transactions
+      WHERE id IN (${txIds.map(() => '?').join(', ')}) AND merchant_key IS NOT NULL AND category_id IS NOT NULL
+        AND ${merchantSpendingSql()}`,
+    txIds,
+  );
+  for (const r of rows) {
+    if (await isMixedMerchant(r.merchant_key, db)) continue;
+    if ((await findCategoryForMerchant(r.merchant_key, db))?.category_id === r.category_id)
+      await db.run("UPDATE transactions SET category_source = 'rule' WHERE id = ?", [r.id]);
+  }
+}

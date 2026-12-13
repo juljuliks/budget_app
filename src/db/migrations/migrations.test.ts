@@ -790,4 +790,33 @@ describe('migrations', () => {
     });
     expect(await db.all('SELECT ym FROM plan_items WHERE category_id = 90')).toEqual([{ ym: '2026-09' }]);
   });
+  test("migration 79: a month not closed whose 🔒 isn't the settings' — its own; closed ones, the settings' — not", async () => {
+    const db = openDatabase(':memory:');
+    await migrate(db, MIGRATIONS.slice(0, 78));
+    await db.run("INSERT INTO app_settings (key, value) VALUES ('locked_pct', '10')");
+    await db.run(`INSERT INTO plan_months (ym, budget_minor, budget_currency, locked_pct, locked_minor) VALUES
+      ('2026-08', 300000, 'GEL', 20, 60000), ('2026-09', 300000, 'GEL', 20, 60000), ('2026-10', 300000, 'GEL', 10, 30000),
+      ('2026-11', 300000, 'GEL', NULL, 25000), ('2026-12', 300000, 'GEL', NULL, 0)`);
+    await db.run("INSERT INTO month_closes (ym, closed_at) VALUES ('2026-08', 1)");
+    await migrate(db);
+    expect(await db.all('SELECT ym, locked_own AS o FROM plan_months ORDER BY ym')).toEqual([
+      { ym: '2026-08', o: 0 },
+      { ym: '2026-09', o: 1 },
+      { ym: '2026-10', o: 0 },
+      { ym: '2026-11', o: 1 },
+      { ym: '2026-12', o: 0 },
+    ]);
+  });
+  test('migration 79: the settings an amount — a month with a % is its own', async () => {
+    const db = openDatabase(':memory:');
+    await migrate(db, MIGRATIONS.slice(0, 78));
+    await db.run("INSERT INTO app_settings (key, value) VALUES ('locked_amount', '25000:GEL')");
+    await db.run(`INSERT INTO plan_months (ym, budget_minor, budget_currency, locked_pct, locked_minor) VALUES
+      ('2026-09', 300000, 'GEL', 20, 60000), ('2026-10', 300000, 'GEL', NULL, 25000)`);
+    await migrate(db);
+    expect(await db.all('SELECT ym, locked_own AS o FROM plan_months ORDER BY ym')).toEqual([
+      { ym: '2026-09', o: 1 },
+      { ym: '2026-10', o: 0 },
+    ]);
+  });
 });

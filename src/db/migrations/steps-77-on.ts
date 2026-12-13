@@ -50,8 +50,30 @@ async function rarerPaymentsToFunds(db: Db) {
   }
 }
 
+/**
+ * The months not closed whose 🔒 isn't the settings' (set in their budget, ✏️): their own — a new value in the settings
+ * leaves them. Till now the settings overwrote every month not closed, so one that differs was set by hand after it.
+ */
+async function ownLocked(db: Db) {
+  const value = async (key: string) =>
+    (await db.get<{ v: string | null }>('SELECT value AS v FROM app_settings WHERE key = ?', [key]))?.v ?? '';
+  const open = 'ym NOT IN (SELECT ym FROM month_closes WHERE closed_at IS NOT NULL)';
+  const [amount, pct] = [await value('locked_amount'), await value('locked_pct')];
+  if (amount) await db.run(`UPDATE plan_months SET locked_own = 1 WHERE locked_pct IS NOT NULL AND ${open}`);
+  else if (pct)
+    await db.run(
+      `UPDATE plan_months SET locked_own = 1 WHERE (locked_pct <> ? OR (locked_pct IS NULL AND locked_minor > 0)) AND ${open}`,
+      [Number(pct)],
+    );
+}
+
 export const STEPS_77_ON: MigrationStep[][] = [
   // 77: a fund that repeats (a payment rarer than monthly: "Раз в год" — saved up for each time): `period` in months, its
   // `due` the first charge (the next ones by the period); null — once
   ['ALTER TABLE funds ADD COLUMN period INTEGER', rarerPaymentsToFunds],
+  // 78: what the category had in its month's plan before the fund was made there (JSON: the plan item, "Импульсивные
+  // покупки", its kind): a fund turned off in the month it was made in puts it back
+  ['ALTER TABLE funds ADD COLUMN replaced TEXT'],
+  // 79: a month's «🔒 Отложить сразу» of its own (✏️ in its budget, not the settings'): the settings leave it
+  ['ALTER TABLE plan_months ADD COLUMN locked_own INTEGER NOT NULL DEFAULT 0', ownLocked],
 ];

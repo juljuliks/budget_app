@@ -129,6 +129,55 @@ describe("the contribution fits the month's budget, nothing asked", () => {
     expect(await locked()).toBe(10000);
   });
 
+  test('turned off in the month it was made in: nothing of it left, the category as before it, 🔒 too; "Отменить" — the fund again', async () => {
+    await month();
+    const db = await getDb();
+    // Еда took 50 of 🔒 for its 800 (said yes to "Вычесть из сбережений?"), "Импульсивные покупки" on
+    await db.run("UPDATE plan_items SET taken_minor = 5000 WHERE ym = '2026-10' AND limit_minor = 80000");
+    await db.run("UPDATE plan_months SET locked_minor = 5000 WHERE ym = '2026-10'");
+    const food = (await db.get<{ id: number }>("SELECT id FROM categories WHERE name = 'Еда'"))!.id;
+    await db.run("UPDATE categories SET impulse = 1, plan_kind = 'limit' WHERE id = ?", [food]);
+    const state = async () => ({
+      items: await db.all('SELECT * FROM plan_items ORDER BY ym, category_id'),
+      months: await db.all('SELECT locked_minor FROM plan_months ORDER BY ym'),
+      food: await db.get('SELECT impulse, plan_kind FROM categories WHERE id = ?', [food]),
+      funds: await db.all('SELECT category_id FROM funds'),
+    });
+    const before = await state();
+    await setFund('2026-10', food, { ...HOLIDAY, start_minor: 20000 });
+    // changed: still what it had before it was made
+    await setFund('2026-10', food, { ...HOLIDAY, target_minor: 200000 });
+    const made = await state();
+    expect(made.food).toEqual({ impulse: 0, plan_kind: 'fund' });
+    const deleted = await deleteFund(food);
+    expect(deleted).toMatchObject({ released: 0, dropped: { replaced: expect.any(String) } });
+    expect(await state()).toEqual(before);
+    await restoreFund(deleted!);
+    expect(await state()).toEqual(made);
+  });
+
+  test('made in a coming month, turned off there: nothing stored of the category — only the fund goes', async () => {
+    const id = await createCategory('Отпуск', '🏖');
+    await (
+      await getDb()
+    ).run(
+      "INSERT INTO funds (category_id, target_minor, currency, due, start_minor, since_ym) VALUES (?, 300000, 'GEL', '2027-07-31', 0, '2026-11')",
+      [id],
+    );
+    const deleted = await deleteFund(id, '2026-11');
+    expect(deleted).toMatchObject({ dropped: { replaced: null } });
+    expect(await getFund(id)).toBeNull();
+    await restoreFund(deleted!);
+    expect(await getFund(id)).toMatchObject({ since_ym: '2026-11', closed_ym: null });
+    // made by setFund there, the category not in that plan: no item to put back
+    const car = await createCategory('Машина', '🚗');
+    await setFund('2026-11', car, HOLIDAY);
+    const dropped = await deleteFund(car, '2026-11');
+    expect(JSON.parse(dropped!.dropped!.replaced!)).toMatchObject({ item: null });
+    await restoreFund(dropped!);
+    expect(await getFund(car)).toMatchObject({ closed_ym: null });
+  });
+
   test('all of it fits: no cap; part from 🔒 — said (taken)', async () => {
     await month();
     const id = await createCategory('Отпуск', '🏖');

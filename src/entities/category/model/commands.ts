@@ -17,8 +17,8 @@ export async function saveCategory(id: number | undefined, v: CategoryFields): P
   return saved;
 }
 
-/** Creates the section (no `id`) or renames it, with its palette; its id. */
-export async function saveCategoryType(id: number | undefined, name: string, palette: string): Promise<number> {
+/** Creates the section (no `id`) or renames it, with its palette (null — none of its own: by its place); its id. */
+export async function saveCategoryType(id: number | undefined, name: string, palette: string | null): Promise<number> {
   const saved = id ?? (await createCategoryType(name));
   if (id !== undefined) await renameCategoryType(id, name);
   await setCategoryTypePalette(saved, palette);

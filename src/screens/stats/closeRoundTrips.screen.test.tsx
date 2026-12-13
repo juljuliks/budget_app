@@ -1,4 +1,4 @@
-// 6.6.11–6.6.12 «Итоги месяца» round trips: September closed with its answers, «Изменить итоги» → other answers, then
+// 6.6.11–6.6.13 «Итоги месяца» round trips: September closed with its answers, «Изменить итоги» → other answers, then
 // «Изменить итоги» → the first answers again: the database as after the first close (`dbState`). Today: 15 October 2026;
 // the seed `planned` — September's budget 3 000 ₾, 1 850 ₾ spent (1 150 ₾ left), not closed; 6.6.12 — as 6.6.2 (🔒 500 ₾,
 // a fund of 300 ₾ a month, BOLT 1 500 ₾: 1 150 ₾ over).
@@ -102,6 +102,29 @@ describe('6.6 round trips: «Изменить итоги» and back', () => {
     await coverOver('Из бюджета октября');
     await putAside('Да, 800 ₾');
     expect(await screen.findByText(m('300 ₾ ✓'))).toBeTruthy();
+    await finish();
+    expect(await dbState(CLOSED_AT)).toEqual(closed);
+  });
+
+  test('6.6.13: what was left carried to October, then «В сбережения» («Да, 1 150 ₾»), then carried again — as after the first close', async () => {
+    await openHistory();
+    await tap(/Перенести на октябрь$/);
+    await finish();
+    const closed = await dbState(CLOSED_AT);
+    // October's «➕ Остаток сентября» → «В сбережения»: what was put aside asked in September's «Итоги»
+    await back();
+    await tap(/^➕ Остаток сентября/);
+    await tap('В сбережения');
+    await tap('Сохранить');
+    expect(await screen.findByText('Итоги · Сентябрь 2026')).toBeTruthy();
+    await tap(m('Да, 1 150 ₾'));
+    expect(await screen.findByText(m('✓ Отложено 1 150 ₾'))).toBeTruthy();
+    await tap('Отчёт за сентябрь');
+    expect(await screen.findByTestId('month-report')).toBeTruthy();
+    await back();
+    await openHistoryPage();
+    await openClose('Изменить итоги ›');
+    await tap(/Перенести на октябрь$/);
     await finish();
     expect(await dbState(CLOSED_AT)).toEqual(closed);
   });

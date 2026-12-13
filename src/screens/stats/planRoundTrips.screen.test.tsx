@@ -5,9 +5,11 @@
 // first (`changed`), so a step that saved nothing can't pass.
 // covers: features/category-kind, features/fund, screens/category
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { backToTabs, openApp, openBudget, openMenu, openPlanOf, screen, tap } from '@tests/app/app';
+import { backToTabs, openApp, openBudget, openMenu, openPlanOf, openSettings, screen, tap } from '@tests/app/app';
 import { dbState } from '@tests/app/dbState';
 import { lateFund, planned } from '@tests/e2e/seeds';
+import { getDb } from '@/db';
+import { setPlanBudget } from '@/db/plans';
 
 /** The long press's hint seen on the way (a category's «План» in the stats): not the user's data. */
 const HINTS = ['app_settings:row_menu_used'];
@@ -64,10 +66,14 @@ async function openCategoryPage(label: string) {
 const rhythm = async (title: RegExp) => tap(await screen.findByRole('radio', { name: title }));
 const kind = async (name: RegExp) => tap(await screen.findByRole('radio', { name }));
 
-/** «🔒 Отложить сразу»'s slider of the topmost open sheet one stop up or down. */
+/** A month's 🔒 %. */
+const month = async (ym: string) =>
+  (await getDb()).get<{ lp: number | null }>('SELECT locked_pct AS lp FROM plan_months WHERE ym = ?', [ym]);
+
+/** «🔒 Отложить сразу»'s slider of the topmost open sheet (none — of the page) one stop up or down. */
 async function lockedStep(actionName: 'increment' | 'decrement') {
   const sheets = screen.queryAllByTestId('open-sheet');
-  const root = sheets[sheets.length - 1];
+  const root = sheets.length ? sheets[sheets.length - 1] : screen.container;
   const [slider] = root.queryAll(
     (n) =>
       n.props.accessibilityRole === 'adjustable' &&
@@ -127,6 +133,21 @@ describe('6.9 Возврат', () => {
     expect(await state()).toEqual(before);
   });
 
+  test('6.9.10: a limit → «Регулярный платёж» every month → the limit — as it was, no payment left', async () => {
+    await openPlan();
+    const before = await state();
+    await openPlanOf('👕 Одежда');
+    await kind(/^Регулярный платёж/);
+    await tap('Каждый месяц');
+    await saved('👕 Одежда');
+    await changed(before);
+    await openPlanOf('👕 Одежда');
+    await kind(/^Траты с лимитом/);
+    await rhythm(/^Крупно, раз в месяц/);
+    await saved('👕 Одежда');
+    expect(await state()).toEqual(before);
+  });
+
   test('6.9.4: a regular payment within the month → a limit → the same payment — as it was', async () => {
     await openPlan();
     await weeklyClothes();
@@ -175,6 +196,35 @@ describe('6.9 Возврат', () => {
     expect(screen.queryByText('‹ Назад')).toBeNull();
   });
 
+  test('6.9.11: the kind «Каждый месяц» → «Копилка» → «Каждый месяц» on its page — as it was, its 400 back', async () => {
+    await openApp(planned);
+    const before = await state();
+    await openCategoryPage('👕 Одежда');
+    await tap('Копилка');
+    await tap('Настроить');
+    await fireEvent.changeText(await screen.findByLabelText('Сколько накопить'), '1500');
+    await fireEvent.changeText(screen.getByLabelText('Уже отложено'), '300');
+    await tap('Выбрать дату');
+    await pickDay('2027-01-31');
+    await tap('Сохранить копилку');
+    expect(await screen.findByText('Копилка «👕 Одежда» сохранена')).toBeTruthy();
+    await changed(before);
+    await tap('Каждый месяц');
+    await tap('Сохранить');
+    // made this month: nothing of it goes to the savings, the category's plan as before it
+    expect(
+      await screen.findByText(
+        'Копилка сделана в этом месяце — план категории станет таким, как до неё. Траты категории снова будут из бюджета месяца, взноса в плане больше не будет.',
+      ),
+    ).toBeTruthy();
+    await tap('Выключить');
+    // then the kind saved (its toast over the fund's)
+    expect(await screen.findByText('«👕 Одежда»: вид в плане сохранён')).toBeTruthy();
+    await waitFor(async () => expect(await state()).toEqual(before));
+    // its 400 kept: no plan's sheet
+    expect(screen.queryByText('Как тратите')).toBeNull();
+  });
+
   test("6.9.7: the month's budget 3 000 → 3 500 → 3 000 — as it was", async () => {
     await openPlan();
     const before = await state();
@@ -209,6 +259,28 @@ describe('6.9 Возврат', () => {
     await locked('decrement', '0% · 0 ₾');
     await changed(before);
     await locked('increment', '10% · 300 ₾');
+    expect(await state()).toEqual(before);
+  });
+
+  test("6.9.12: «🔒 Отложить сразу» in the settings 10% → 0% → 10%: September's own 20% (not closed) kept — as it was", async () => {
+    await openApp(async () => {
+      await planned();
+      // ✏️ in September's budget: 20%, not the settings' 10%
+      await setPlanBudget('2026-09', 300000, 'GEL', undefined, undefined, undefined, undefined, 20);
+    });
+    const before = await state();
+    const setting = async (step: 'increment' | 'decrement', now: string) => {
+      await openSettings();
+      await screen.findByText('Каждый месяц');
+      await lockedStep(step);
+      await tap('Сохранить');
+      expect(await screen.findByText(now)).toBeTruthy();
+      await backToTabs();
+    };
+    await setting('decrement', '0% бюджета');
+    await changed(before);
+    expect(await month('2026-09')).toEqual({ lp: 20 });
+    await setting('increment', '10% бюджета');
     expect(await state()).toEqual(before);
   });
 

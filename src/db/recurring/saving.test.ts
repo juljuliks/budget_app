@@ -10,6 +10,7 @@ import {
   restorePayment,
   savePayment,
   savedNow,
+  savingClosedIn,
   savingFor,
   savingMonths,
   savingEffects,
@@ -140,6 +141,28 @@ describe('saving up for a subscription', () => {
     expect(await subsSpent(2026, 9)).toBe(900);
   });
 
+  test('turned off and on again in one month: back with what it had, not counted twice; "Отменить" turns it off again', async () => {
+    await setPlanBudget('2026-09', 500000, 'GEL');
+    const id = await savePayment({ ...YANDEX, due: '2027-01-29' });
+    const db = await getDb();
+    await db.run("INSERT INTO payment_savings (id, payment_id, since_ym, start_minor) VALUES (7, ?, '2026-09', 0)", [
+      id,
+    ]);
+    await db.run("INSERT INTO payment_contributions (saving_id, ym, minor) VALUES (7, '2026-09', 1000)");
+    const rows = () => db.all('SELECT * FROM payment_savings');
+    const before = await rows();
+    await stopSaving(id);
+    expect((await savingClosedIn(id, '2026-10'))?.released_minor).toBe(1000);
+    const undo = await startSaving(id, 0);
+    expect(await rows()).toEqual(before);
+    expect(await savingClosedIn(id, '2026-10')).toBeNull();
+    expect(await savedNow(id)).toBe(1000);
+    expect(await subsSpent(2026, 9)).toBe(900);
+    await undoSaving(undo!);
+    expect(await openSaving(id)).toBeNull();
+    expect(await subsSpent(2026, 9)).toBe(-1000);
+  });
+
   test('turned on and off in one month: nothing left of it; deleting the subscription stops it, "Отменить" brings both', async () => {
     const id = await savePayment({ ...YANDEX, due: '2027-01-29' });
     await startSaving(id, 0);
@@ -199,5 +222,17 @@ describe('a saving at its edges', () => {
 
   test('an operation without a merchant is never paid from a saving', async () => {
     expect(await savingOfTransaction(1, null, at('2026-10-29T10:00:00'))).toBeNull();
+  });
+
+  test('turned on again while saving: only "Уже отложено" changes (the same — nothing); "Отменить" of turning on — gone', async () => {
+    const id = await savePayment({ ...YANDEX, due: '2027-01-29' });
+    const undo = await startSaving(id, 0);
+    expect(undo?.kind).toBe('opened');
+    expect(await startSaving(id, 0)).toBeNull();
+    expect(await startSaving(id, 500)).toBeNull();
+    expect((await openSaving(id))?.start_minor).toBe(500);
+    await undoSaving(undo!);
+    expect(await openSaving(id)).toBeNull();
+    expect(await subsItem('2026-10')).toBe(0);
   });
 });

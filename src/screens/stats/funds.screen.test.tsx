@@ -3,7 +3,7 @@
 // covers: features/fund, screens/category
 import { fireEvent } from '@testing-library/react-native';
 import { backToTabs, openApp, screen, tap, texts, pressAction, openMenu } from '@tests/app/app';
-import { planned } from '@tests/e2e/seeds';
+import { category, planned } from '@tests/e2e/seeds';
 import { getDb } from '@/db';
 import { setFund, setPlanBudget } from '@/db/plans';
 
@@ -197,7 +197,7 @@ describe('6.5 funds', () => {
     ).toEqual({ l: 0, c: 0 });
   });
 
-  test('its card: what it has, the contributions and the spending; turned off — asked, "Отменить" brings it back', async () => {
+  test('its card: what it has, the contributions and the spending; turned off (made this month — the category as before it), "Отменить" brings it back', async () => {
     await makeFund();
     await pressAction('👕 Одежда', 'План');
     expect(await screen.findByText(`из 1 500${N}₾`)).toBeTruthy();
@@ -207,14 +207,22 @@ describe('6.5 funds', () => {
     expect(screen.getByText('Октябрь · уже отложено')).toBeTruthy();
     await tap('Выключить копилку');
     expect(await screen.findByText('Выключить копилку «👕 Одежда»?')).toBeTruthy();
+    // made this month: nothing goes to the savings, the category as before it (its 400 as a limit)
     expect(
       screen.getByText(
-        `Накоплено 150${N}₾ — они уйдут в сбережения октября. Траты категории снова будут из бюджета месяца, взноса в плане больше не будет.`,
+        'Копилка сделана в этом месяце — план категории станет таким, как до неё. Траты категории снова будут из бюджета месяца, взноса в плане больше не будет.',
       ),
     ).toBeTruthy();
     await tap('Выключить');
     expect(await screen.findByText('Копилка «👕 Одежда» выключена')).toBeTruthy();
-    expect(await fund()).toMatchObject({ closed_ym: '2026-10' });
+    expect(await fund()).toBeUndefined();
+    expect(
+      await (
+        await getDb()
+      ).get(
+        "SELECT p.limit_minor, p.kind, c.plan_kind FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE c.name = 'Одежда' AND p.ym = '2026-10'",
+      ),
+    ).toEqual({ limit_minor: 40000, kind: 'limit', plan_kind: 'limit' });
     await tap('Отменить');
     expect(await screen.findByText('Копилка «👕 Одежда» снова в плане')).toBeTruthy();
     expect(await fund()).toMatchObject({ closed_ym: null });
@@ -282,5 +290,70 @@ describe('6.5 funds', () => {
     expect(await screen.findByLabelText('Динамика')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Операции'));
     expect(await screen.findByText('ZARA')).toBeTruthy();
+  });
+
+  test("made in September, turned off: what it has goes to October's savings (none — not said); a kind with no fund — not asked", async () => {
+    await openApp(async () => {
+      await planned();
+      const db = await getDb();
+      // nothing spent from it: 300 saved before + September's contribution
+      const id = await category('Отпуск', '🏖');
+      await setFund(
+        '2026-09',
+        id,
+        { target_minor: 150000, currency: 'GEL', due: '2027-01-31', start_minor: 30000 },
+        '2026-09',
+      );
+      // Одежда too, from September with nothing saved before: ZARA 450 took what it had
+      const clothes = (await db.get<{ id: number }>("SELECT id FROM categories WHERE name = 'Одежда'"))!.id;
+      await setFund(
+        '2026-09',
+        clothes,
+        { target_minor: 150000, currency: 'GEL', due: '2027-01-31', start_minor: 0 },
+        '2026-09',
+      );
+      // «Копилка» picked, never set up
+      await db.run("INSERT INTO categories (name, emoji, plan_kind) VALUES ('Ремонт', '🔧', 'fund')");
+    });
+    // its card in October's plan: what it has — to October's savings; «Отмена» keeps it
+    await tap('Статистика');
+    await pressAction('🏖 Отпуск', 'План');
+    await tap('Выключить копилку');
+    expect(await screen.findByText(/^Накоплено .* — они уйдут в сбережения октября\. /)).toBeTruthy();
+    await tap('Отмена');
+    await tap('Закрыть');
+    // nothing in it: nothing said of the savings
+    await openMenu('Категории');
+    await tap('👕 Одежда');
+    await tap('Не выбрано');
+    await tap('Сохранить');
+    expect(
+      await screen.findByText('Траты категории снова будут из бюджета месяца, взноса в плане больше не будет.'),
+    ).toBeTruthy();
+    await tap('Отмена');
+    await backToTabs();
+    await openMenu('Категории');
+    await tap('🏖 Отпуск');
+    await tap('Не выбрано');
+    await tap('Сохранить');
+    expect(
+      await screen.findByText(
+        /^Накоплено .* — они уйдут в сбережения октября\. Траты категории снова будут из бюджета месяца/,
+      ),
+    ).toBeTruthy();
+    await tap('Выключить');
+    expect(await screen.findByText('«🏖 Отпуск»: вид в плане сохранён')).toBeTruthy();
+    expect(
+      await (
+        await getDb()
+      ).get("SELECT f.closed_ym FROM funds f JOIN categories c ON c.id = f.category_id WHERE c.name = 'Отпуск'"),
+    ).toEqual({ closed_ym: '2026-10' });
+    await backToTabs();
+    await openMenu('Категории');
+    await tap('🔧 Ремонт');
+    await tap('Не выбрано');
+    await tap('Сохранить');
+    expect(await screen.findByText('«🔧 Ремонт»: вид в плане сохранён')).toBeTruthy();
+    expect(screen.queryByText(/^Выключить копилку/)).toBeNull();
   });
 });

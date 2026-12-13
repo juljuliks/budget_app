@@ -168,4 +168,52 @@ describe('2.8 there and back', () => {
     expect(await screen.findByText(/^Категория «🛒 Продукты» назначена: 1 операция/)).toBeTruthy();
     expect(await dbState({ ignore: ['app_settings:select_used'] })).toEqual(before);
   });
+
+  test("2.8.9: an operation following its merchant given another category by hand, then the merchant's — follows it again", async () => {
+    await openApp(ops);
+    const before = await dbState();
+    await tap('SPAR');
+    await tap('#tx-category');
+    await tap('☕️ Кафе и рестораны');
+    await tap('Только для этой операции');
+    await waitFor(async () => expect(await dbState()).not.toEqual(before));
+    // «Без категории» on the way: the same
+    await tap('#tx-category');
+    await tap('⚪️ Без категории');
+    await tap('#tx-category');
+    await tap('🛒 Продукты');
+    await waitFor(async () => expect(await dbState()).toEqual(before));
+  });
+
+  test('2.8.10: an operation following its merchant split and «Убрать разделение» — follows it again', async () => {
+    await openApp(ops);
+    const before = await dbState();
+    await tap('SPAR');
+    await tap('#tx-category');
+    await longPress('👕 Одежда');
+    await tap('🛒 Продукты');
+    await tap('Готово');
+    await fireEvent.changeText(await screen.findByLabelText('Сумма: 👕 Одежда'), '12');
+    await tap('Сохранить');
+    expect(await screen.findByText('Разделена · 2 категории')).toBeTruthy();
+    await tap('Убрать разделение');
+    await tap('Убрать');
+    await waitFor(async () => expect(await parts()).toEqual([]));
+    expect(await dbState()).toEqual(before);
+  });
+
+  test("2.8.11: selected, following their merchant, given another category «Только для выбранных», then the merchant's — follow it again", async () => {
+    await openApp(ops);
+    const before = await dbState({ ignore: ['app_settings:select_used'] });
+    await longPress('SPAR');
+    await tap('Категория (1)');
+    await tap('☕️ Кафе и рестораны');
+    await tap('Только для выбранных (1)');
+    expect(await screen.findByText(/^Категория «☕️ Кафе и рестораны» назначена: 1 операция/)).toBeTruthy();
+    await longPress('SPAR');
+    await tap('Категория (1)');
+    await tap('🛒 Продукты');
+    expect(await screen.findByText(/^Категория «🛒 Продукты» назначена: 1 операция/)).toBeTruthy();
+    expect(await dbState({ ignore: ['app_settings:select_used'] })).toEqual(before);
+  });
 });

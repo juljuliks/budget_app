@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { categoryLabel } from '@/db/categories';
-import { colorFromHue, distinctHue, freeCategoryColors } from '@/domain/colors';
+import { freeCategoryColors } from '@/domain/colors';
 import Chip from '@/shared/ui/Chip';
 import ColorPickerSheet from '@/shared/ui/ColorPickerSheet';
 import ColorSwatches from '@/shared/ui/ColorSwatches';
@@ -76,12 +76,11 @@ export default function CategoryFields({ f, quick }: Props) {
       ) : (
         <>
           <Text style={formStyles.label}>Цвет</Text>
-          {/* "Авто" generates a color (another one on each press) that no other category has */}
+          {/* "Авто": no color of its own — the shades of its section */}
           <ColorSwatches
             options={colorOptions}
             value={color}
             onChange={(c) => set('color', c)}
-            onAuto={() => set('color', colorFromHue(distinctHue(taken, color)))}
             // "+": any color of its own in the picker sheet (it then shows among the swatches, selected)
             onCustom={() => setPickerOpen(true)}
           />

@@ -39,18 +39,16 @@ type Props = {
 export default function TypeEditModal({ visible, type, types, onClose, onSaved }: Props) {
   const others = types.filter((t) => t.id !== type?.id);
   const presets = freePalettes(types, type?.id ?? -1);
+  // the palette it shows now: its own, or (none) the shades by its place
+  const place = types.findIndex((t) => t.id === type?.id);
+  const shown = type ? typePalette(type, place) : null;
 
   // the name and the palette: an existing type's saved ones, a new one starts with the first free preset
   const form = useLoadedForm<{ value: string; palette: string }>(
     visible
       ? {
           value: type?.name ?? '',
-          palette: type
-            ? typePalette(
-                type,
-                types.findIndex((t) => t.id === type.id),
-              )
-            : presets[0],
+          palette: shown ?? presets[0],
         }
       : null,
     visible,
@@ -60,7 +58,10 @@ export default function TypeEditModal({ visible, type, types, onClose, onSaved }
 
   async function save(name: string): Promise<string | null> {
     if (await findCategoryTypeByName(name, type?.id)) return 'Такой раздел уже есть';
-    const id = await saveCategoryType(type?.id, name, form.getValues('palette'));
+    // one without a palette of its own (the shades by its place) keeps none unless another is picked
+    const picked = form.getValues('palette');
+    const own = type && !type.palette && picked === shown ? null : picked;
+    const id = await saveCategoryType(type?.id, name, own);
     toast(type ? `Раздел «${name}» сохранён` : `Раздел «${name}» создан`);
     onSaved(id);
     return null;
