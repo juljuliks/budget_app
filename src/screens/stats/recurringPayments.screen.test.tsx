@@ -554,6 +554,42 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     expect(await screen.findByLabelText('Дом и коммуналка, 20 окт, оплачен')).toBeTruthy();
   });
 
+  test('Save is re-enabled after switching from weekly back to monthly (the weekly was saved before)', async () => {
+    // set up: category with a saved monthly recurring payment AND plan_items.every = 'week' (simulates a saved weekly plan)
+    await openApp(async () => {
+      await seed();
+      const db = await getDb();
+      const r = await db.get<{ id: number }>("SELECT id FROM categories WHERE name = 'Дом и коммуналка'");
+      const homeId = r!.id;
+      await savePayment({
+        category_id: homeId,
+        merchant_key: null,
+        name: 'Дом и коммуналка',
+        amount_minor: 80000,
+        currency: 'GEL',
+        period: 1,
+        due: '2026-10-20',
+      });
+      // directly set plan_items.every = 'week' and plan_kind = 'regular' to simulate the user having saved a weekly plan
+      // (avoids OverBudgetError from setRegularItem while still testing the UI state we need)
+      await db.run(
+        "UPDATE plan_items SET kind = 'fixed', every = 'week', weekdays = 1, unit_minor = 800 WHERE ym = '2026-10' AND category_id = ?",
+        [homeId],
+      );
+      await db.run("UPDATE categories SET plan_kind = 'regular' WHERE id = ?", [homeId]);
+    });
+    await tap('Статистика');
+    await openPlanOf('🏠 Дом и коммуналка');
+    // the plan was weekly: the chip shows it
+    expect(await screen.findByRole('button', { name: 'Каждую неделю', selected: true })).toBeTruthy();
+    // switch back to monthly
+    await tap('Каждый месяц');
+    // CategoryPaymentFields loads the saved payment: wait for the date to appear
+    expect(await screen.findByText(/^20 октября 2026/)).toBeTruthy();
+    // Save must be enabled: the schedule changed from weekly to monthly
+    expect(screen.getByRole('button', { name: 'Сохранить', disabled: false })).toBeTruthy();
+  });
+
   test('a coming month\'s plan says the day, not "через …" (counted from today, it read as the month after)', async () => {
     await openApp(withSubscriptions('Дом и коммуналка'));
     await tap('Статистика');

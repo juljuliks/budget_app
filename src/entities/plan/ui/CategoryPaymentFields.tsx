@@ -50,9 +50,11 @@ export default function CategoryPaymentFields({ ym, categoryId, form, planAmount
   useEffect(() => {
     categoryPayment(categoryId)
       .then((own) => {
-        if (own)
+        if (own) {
+          const prevValues = form.getValues() as unknown as Record<string, unknown>;
+          const origDefaults = (form.formState.defaultValues ?? {}) as Record<string, unknown>;
           form.reset({
-            ...form.getValues(),
+            ...origDefaults,
             ...(planAmount && own.period === 1
               ? {}
               : { value: toInputValue(own.amount_minor), currency: own.currency }),
@@ -60,6 +62,14 @@ export default function CategoryPaymentFields({ ym, categoryId, form, planAmount
             next: own.due,
             until: own.until,
           });
+          // re-apply user changes to fields this component does not own (e.g. every, weekdays)
+          const ownedFields = ['period', 'next', 'until', 'value', 'currency', 'saving'];
+          for (const key of Object.keys(origDefaults)) {
+            if (!ownedFields.includes(key) && prevValues[key] !== origDefaults[key]) {
+              form.setValue(key as keyof CategoryPaymentForm, prevValues[key] as never, { shouldDirty: true });
+            }
+          }
+        }
         setPayment(own ? { id: own.id } : {});
       })
       .catch((e) => console.error('category payment failed', e));
