@@ -2,7 +2,7 @@
 // a subscription made of an operation picked in the operations. Today: 15 October 2026; the seed `planned` (Подписки 30 ₾ by hand) and NETFLIX.COM
 // charged 30 ₾ on the 10th in "Подписки".
 // covers: features/recurring-payments
-import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   back,
   backToTabs,
@@ -55,7 +55,7 @@ async function openSubscriptions() {
   await openPlanOf('📺 Подписки');
 }
 
-describe('6.6 subscriptions', () => {
+describe('6.7 subscriptions', () => {
   test('a merchant of "Подписки" without a day: the day offered from its last charge, then the plan counts it', async () => {
     await openSubscriptions();
     // by hand until a subscription has a day
@@ -520,10 +520,10 @@ describe('6.7.9 "Регулярный платёж" from the plan', () => {
     await tap('Статистика');
     await openPlanOf('🏠 Дом и коммуналка');
     await tap(await screen.findByRole('radio', { name: /^Регулярный платёж/ }));
-    // the first: "Дата списания" (then "Дата окончания")
-    await act(async () => {
-      await fireEvent.press((await screen.findAllByLabelText('Выбрать дату'))[0]);
-    });
+    // the first: "Дата списания" (then "Дата окончания"); found before the press — a wait inside act() turns the act
+    // environment off while it polls, and a slow run then warns
+    const [due] = await screen.findAllByLabelText('Выбрать дату');
+    await fireEvent.press(due);
     await tap('#day-2026-10-20');
     await tap('Выбрать');
     expect(await screen.findByText('Сумма — в плане месяца, списание — в этот день каждого месяца.')).toBeTruthy();
@@ -1004,7 +1004,7 @@ describe('6.7.8 saving up for a subscription', () => {
   });
 });
 
-describe('6.6 subscriptions on the operations', () => {
+describe('6.7 subscriptions on the operations', () => {
   async function seedOps() {
     await buy('NETFLIX.COM', 30, on(10, 10), await subscriptionsCategoryId());
     await buy('SPOTIFY', 18.4, on(12, 10));

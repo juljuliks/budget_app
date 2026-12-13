@@ -95,6 +95,40 @@ describe('1.5 a manual operation', () => {
     expect(screen.getByText('Покупка')).toBeTruthy();
     expect(screen.getByLabelText('Изменить описание')).toBeTruthy();
   });
+  test('1.5.8–1.5.9: «Без категории»; a new category made in the field — the short form, picked in the form at once', async () => {
+    await open();
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '10');
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, рынок'), 'Секция');
+    await tap('#add-category');
+    await tap('Новая категория');
+    expect(
+      await screen.findByText('Цвет подберётся сам. Изменить категорию полностью можно в Настройки → Категории.'),
+    ).toBeTruthy();
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Спорт');
+    await tap('Создать');
+    // the form again, the new one in its field
+    await waitFor(() => expect(screen.queryByPlaceholderText('Например, Спорт')).toBeNull());
+    expect(await screen.findByText('Спорт')).toBeTruthy();
+    await tap('Добавить');
+    expect(await screen.findByText('Операция добавлена')).toBeTruthy();
+    const row = async (note: string) =>
+      await (
+        await getDb()
+      ).get<{ c: string | null; s: string | null }>(
+        'SELECT c.name AS c, t.category_source AS s FROM transactions t LEFT JOIN categories c ON c.id = t.category_id WHERE t.note = ?',
+        [note],
+      );
+    expect(await row('Секция')).toEqual({ c: 'Спорт', s: 'user' });
+    // «Без категории»: none
+    await open();
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '3');
+    await fireEvent.changeText(screen.getByPlaceholderText('Например, рынок'), 'Мелочь');
+    await tap('#add-category');
+    await tap('⚪️ Без категории');
+    await tap('Добавить');
+    expect(await screen.findByText('Мелочь')).toBeTruthy();
+    expect(await row('Мелочь')).toEqual({ c: null, s: null });
+  });
   test('a deposit yesterday, in dollars: in "Пополнение счёта"', async () => {
     await open();
     await tap('Пополнение');

@@ -1,10 +1,11 @@
 // 2.5–2.6: selecting several operations (and what is done to them), the hint about the long press.
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import App from '@/app/App';
 import { longPress, openApp, screen, scrollTo, tap } from '@tests/app/app';
 import { ops } from '@tests/e2e/seeds';
 import { getDb } from '@/db';
+import { createCategoryType } from '@/db/categoryTypes';
 import { dayKey } from '@/shared/lib/format';
 
 const db = async () => getDb();
@@ -234,4 +235,29 @@ test("2.5.12: a merchant of different categories among the selected: no question
   expect(await screen.findByText('Категория «👕 Одежда» назначена: 1 операция')).toBeTruthy();
   expect(await ruleOf('GLOVO')).toBeNull();
   expect(await mixedOf('GLOVO')).toEqual(['Кафе и рестораны', 'Продукты']);
+});
+
+test('2.5.13: all the selected are transfers — the section «Переводы» first in the category sheet', async () => {
+  // a section of one's own comes before «Переводы» (the sections' order)
+  const own = await createCategoryType('Еда');
+  await (await db()).run("UPDATE categories SET type_id = ? WHERE name = 'Продукты'", [own]);
+  await screen.findByText('Перевод · NINO B');
+  // which of the two sections comes first in the open sheet
+  const first = () => {
+    const sheets = screen.getAllByTestId('open-sheet');
+    const [top] = within(sheets[sheets.length - 1]).getAllByText(/^(Переводы|Еда)$/);
+    return top.props.children;
+  };
+  // a purchase among them: the usual order
+  await longPress('GLOVO');
+  await tap('Перевод · NINO B');
+  await tap('Категория (2)');
+  await screen.findByText('Выбрано операций: 2');
+  expect(first()).toBe('Еда');
+  await tap('Закрыть');
+  await tap('GLOVO');
+  await tap('Перевод · Накопительный');
+  await tap('Категория (2)');
+  await screen.findByText('Выбрано операций: 2');
+  expect(first()).toBe('Переводы');
 });

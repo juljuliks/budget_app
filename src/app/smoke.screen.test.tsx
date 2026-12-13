@@ -1,8 +1,12 @@
 import { back, openApp, screen, tap, openMenu } from '@tests/app/app';
 
-test('the app opens on the operations', async () => {
+test('2.1.1, 9.4: the app opens on the operations; none yet — where they come from', async () => {
   await openApp();
-  expect(await screen.findByText(/Операций пока нет/)).toBeTruthy();
+  expect(
+    await screen.findByText(
+      'Операций пока нет. Они появятся здесь после SMS или уведомления банка, или добавьте вручную ＋.',
+    ),
+  ).toBeTruthy();
 });
 
 test('9.5 the menu ⋮ in both tabs: Категории, Мерчанты, Настройки, back to the tab', async () => {

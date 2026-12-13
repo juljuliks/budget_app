@@ -112,3 +112,21 @@ test("9.10.8: a merchant's page failed to load: the same", async () => {
   await tap('Повторить');
   await waitFor(() => expect(screen.queryByText('Не удалось загрузить')).toBeNull());
 });
+
+test("9.8: an operation that couldn't be deleted — «Не удалось удалить», it stays as it was", async () => {
+  await openApp(ops);
+  await tap('SPAR');
+  await screen.findByText('Удалить операцию');
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const db = await getDb();
+  // the database refuses to delete
+  await db.run("CREATE TRIGGER no_delete BEFORE DELETE ON transactions BEGIN SELECT RAISE(ABORT, 'refused'); END");
+  await tap('Удалить операцию');
+  await tap('Удалить');
+  expect(await screen.findByText('⚠️  Не удалось удалить')).toBeTruthy();
+  expect(screen.queryByText('Операция удалена')).toBeNull();
+  expect((await db.get<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE raw_merchant = 'SPAR'"))!.n).toBe(
+    1,
+  );
+  await db.run('DROP TRIGGER no_delete');
+});

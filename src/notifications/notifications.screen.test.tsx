@@ -1,8 +1,8 @@
 // 8: the notifications — what a new operation without a category shows and what its buttons do, the limits, the
 // month's report on the 1st. notifee is a mock: what the app gives it is checked. Today: 15 October 2026.
-import { act, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import notifee from '@notifee/react-native';
-import { openApp, screen } from '@tests/app/app';
+import { openApp, screen, tap } from '@tests/app/app';
 import { ops, planned } from '@tests/e2e/seeds';
 import SmsBackgroundTask from '@/native/SmsBackgroundTask';
 import { handleNotificationAction } from '@/notifications/notifeeIntegration';
@@ -127,6 +127,22 @@ describe('8.3 the limits', () => {
     display.mockClear();
     await sms(`5.00GEL\n(*1234)\nZARA\n15/10/2026 11:45`);
     expect(display).not.toHaveBeenCalled();
+  });
+  test('1.5.10: a manual operation takes its category to 80% — the same notification', async () => {
+    await openApp(planned);
+    // Кафе this week: 50 of 94.50 → +30 = 80
+    await tap('Добавить операцию');
+    await screen.findByText('Новая операция');
+    await fireEvent.changeText(screen.getByPlaceholderText('0.00'), '30');
+    await tap('#add-category');
+    await tap('☕️ Кафе и рестораны');
+    await tap('Добавить');
+    expect(await screen.findByText('Операция добавлена')).toBeTruthy();
+    await waitFor(() =>
+      expect(shown()).toEqual([
+        ['☕️ Кафе и рестораны — 80% лимита на неделю', '12 – 18 окт: потрачено 80 ₾ из 94.50 ₾, осталось 14.50 ₾', []],
+      ]),
+    );
   });
   test('turned off: none', async () => {
     await freshDb();

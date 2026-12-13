@@ -1,10 +1,22 @@
 // 4: the categories — the list, creating and changing one, the sections, merging, deleting.
 // covers: screens/category, features/category-kind, features/category-types, entities/category
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import notifee from '@notifee/react-native';
 import SmsBackgroundTask from '@/native/SmsBackgroundTask';
 import { navigationRef } from '@/shared/navigation/navigation';
-import { longPress, openApp, screen, tap, texts, toggleSwitch, backToTabs, back, openMenu } from '@tests/app/app';
+import {
+  longPress,
+  openApp,
+  rowOf,
+  screen,
+  tap,
+  texts,
+  toggleSwitch,
+  backToTabs,
+  back,
+  openMenu,
+} from '@tests/app/app';
 import { base, category, ops } from '@tests/e2e/seeds';
 import { setPlanAmount } from '@/db/plans';
 import { getDb } from '@/db';
@@ -17,6 +29,18 @@ const cat = async (name: string) =>
       [name],
     )
   )[0];
+
+type Node = ReturnType<typeof screen.getByText>;
+const fill = (n: Node) => StyleSheet.flatten(n.props.style)?.backgroundColor as string | undefined;
+/** the color circles offered on a category's page (not "Авто", not "+") */
+const swatches = () => screen.getAllByLabelText(/^Цвет \d+ из \d+$/);
+const swatchColor = (n: Node) => fill(n.children[0] as Node);
+/** the dot before a category's name in the list */
+const dotOf = (name: string) => {
+  const walk = (n: Node | string): string | undefined =>
+    typeof n === 'string' ? undefined : (n.type === 'View' && fill(n)) || n.children.map(walk).find(Boolean);
+  return walk(rowOf(name));
+};
 
 async function openCategories(seed = ops) {
   await openApp(seed);
@@ -88,7 +112,35 @@ describe('4.1–4.2 the list; creating and changing a category', () => {
     expect((await cat('Продукты')).emoji).toBeNull();
   });
 
-  test('"Показать операции": the operations of it; back returns here', async () => {
+  test('4.2.5: the color — the free ones offered, "Авто" a new one each time, saved', async () => {
+    await tap('🛒 Продукты');
+    const offered = await waitFor(() => swatches().map(swatchColor));
+    expect(offered.length).toBeGreaterThan(1);
+    await tap(swatches()[1]);
+    await tap('Сохранить');
+    await screen.findByText('Категория «🛒 Продукты» сохранена');
+    expect((await q<{ color: string }>("SELECT color FROM categories WHERE name = 'Продукты'"))[0].color).toBe(
+      offered[1],
+    );
+    expect(dotOf('🛒 Продукты')).toBe(offered[1]);
+    // another category: the one taken by Продукты isn't offered
+    await tap('👕 Одежда');
+    await waitFor(() => expect(swatches().map(swatchColor)).not.toContain(offered[1]));
+    // "Авто": a color of its own, another on each press, not a taken one
+    const picked = () => swatchColor(swatches().find((n) => n.props.accessibilityState?.selected)!);
+    await tap('Цвет автоматически');
+    const first = picked();
+    await tap('Цвет автоматически');
+    const second = picked();
+    expect(first).toBeTruthy();
+    expect(second).not.toBe(first);
+    expect([first, second]).not.toContain(offered[1]);
+    await tap('Сохранить');
+    await screen.findByText('Категория «👕 Одежда» сохранена');
+    expect((await q<{ color: string }>("SELECT color FROM categories WHERE name = 'Одежда'"))[0].color).toBe(second);
+  });
+
+  test('4.2.11 "Показать операции": the operations of it; back returns here', async () => {
     await tap('👕 Одежда');
     await tap(/^\d+ операци.* ›$/);
     expect(await screen.findByText('Категория · 1')).toBeTruthy();
@@ -153,6 +205,29 @@ test('4.3: deleting a section: its categories stay without one', async () => {
   await tap('Удалить');
   expect(await screen.findByText('Раздел «Хобби» удалён')).toBeTruthy();
   expect((await cat('Развлечения')).type_id).toBeNull();
+});
+
+test("4.3.6: a section's palette — its categories without a color of their own take its shades; one with its own keeps it", async () => {
+  await openCategories(async () => {
+    await ops();
+    const db = await getDb();
+    const { lastInsertRowid: t } = await db.run("INSERT INTO category_types (name, sort_order) VALUES ('Хобби', 5)");
+    await db.run("UPDATE categories SET type_id = ? WHERE name IN ('Развлечения', 'Путешествия')", [t]);
+    await db.run("UPDATE categories SET color = '#123456' WHERE name = 'Путешествия'");
+  });
+  const before = dotOf('🎮 Развлечения');
+  expect(dotOf('✈️ Путешествия')).toBe('#123456');
+  await tap('Разделы');
+  await tap('Хобби');
+  const other = await waitFor(() => {
+    const free = screen.getAllByLabelText(/^Палитра /).find((n) => !n.props.accessibilityState?.selected);
+    if (!free) throw new Error('no other palette');
+    return free;
+  });
+  await tap(other);
+  await tap('Сохранить');
+  await waitFor(() => expect(dotOf('🎮 Развлечения')).not.toBe(before));
+  expect(dotOf('✈️ Путешествия')).toBe('#123456');
 });
 
 describe('4.3 the sections', () => {
@@ -403,4 +478,33 @@ test("4.4.3: merchants of different categories — merged in their lists; all of
       .slice(0, 2)
       .sort(),
   ).toEqual(['💻 Техника', '🛍️ Покупки & Одежда'].sort());
+});
+
+test('4.5.9: a deleted category in the history — its past spending in the stats, «(удалена)» in the filter, not carried into the next plan', async () => {
+  await openCategories(async () => {
+    await base();
+    const { currentYm } = require('@/db/plans');
+    await setPlanAmount(currentYm(), (await cat('Пустая')).id, 10000);
+  });
+  await tap('📦 Пустая');
+  await tap('Удалить категорию');
+  await tap('Удалить');
+  expect(await screen.findByText('Категория «📦 Пустая» удалена')).toBeTruthy();
+  await backToTabs();
+  // OLDSHOP's of two months ago stays in it
+  await tap('#filter-category');
+  expect(await screen.findByText('📦 Пустая (удалена)')).toBeTruthy();
+  await tap('Закрыть');
+  await tap('Статистика');
+  await tap('Предыдущий месяц');
+  await tap('Предыдущий месяц');
+  const stats = () => within(screen.getByTestId('month-stats'));
+  await screen.findByText('Август 2026');
+  await waitFor(() => expect(stats().getAllByText('📦 Пустая').length).toBeGreaterThan(0));
+  expect(stats().getByText('40 ₾')).toBeTruthy();
+  // the plan goes on into the next month without it
+  for (let i = 0; i < 3; i++) await tap('Следующий месяц');
+  await screen.findByText('Ноябрь 2026');
+  await waitFor(() => expect(stats().getAllByText('🛍️ Покупки').length).toBeGreaterThan(0));
+  expect(stats().queryByText('📦 Пустая')).toBeNull();
 });

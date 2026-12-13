@@ -127,7 +127,7 @@ describe('6.5 funds', () => {
     });
   });
 
-  test('6.5.12 its card: «✓ Успеваете к …» — the contribution fits (of the free part and 🔒)', async () => {
+  test('6.5.9 its card: «✓ Успеваете к …» — the contribution fits (of the free part and 🔒)', async () => {
     await openApp(planned);
     await fillFund('2700');
     await tap('Сохранить копилку');
@@ -136,7 +136,7 @@ describe('6.5 funds', () => {
     expect(screen.getByText(`В таком темпе 2 700${N}₾ будут к 31 января 2027.`)).toBeTruthy();
   });
 
-  test('6.5.13 not making it: why, «Сдвинуть на …» and «Копить … к …» — saved at once, «Отменить» puts it back', async () => {
+  test('6.5.10 not making it: why, «Сдвинуть на …» and «Копить … к …» — saved at once, «Отменить» puts it back', async () => {
     await openApp(planned);
     // 4 000 over 4 months: 1 000 a month, 940 is left for it (640 free + 300 of 🔒)
     await fillFund('4000');
@@ -162,7 +162,7 @@ describe('6.5 funds', () => {
     expect(await screen.findByText('✓ Успеваете к 28 февраля')).toBeTruthy();
   });
 
-  test("6.5.14 the stats: a fund not making it — «взнос … / … · ⚠ не успевает ›», a tap — its category's page", async () => {
+  test("6.5.11 the stats: a fund not making it — «взнос … / … · ⚠ не успевает ›», a tap — its category's page", async () => {
     await openApp(planned);
     await fillFund('4000');
     await tap('Сохранить копилку');

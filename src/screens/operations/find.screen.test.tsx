@@ -203,3 +203,21 @@ describe('2.4 the groupings', () => {
     await shows(['Сегодня', 'Вчера']);
   });
 });
+
+test('2.2.10: the search with the category, the date and the kind — all of them at once', async () => {
+  await openApp(ops);
+  await tap('#filter-category');
+  await tap('👕 Одежда');
+  await tap('Готово');
+  await tap('#filter-date');
+  await tap(`#day-${day(3)}`);
+  await tap('Готово');
+  await search('zara');
+  // ZARA's two of 3 days ago: not its refund of today, not NETFLIX of that day
+  await shows(['Применено фильтров: 3', '−120.00 ₾', '−80.00 ₾'], ['Возврат · ZARA', 'NETFLIX.COM', 'SPAR']);
+  // a kind none of them is: nothing
+  await tap('#filter-kind');
+  await tap('Возврат');
+  await tap('Готово');
+  await shows(['Ничего не найдено.'], ['−120.00 ₾']);
+});

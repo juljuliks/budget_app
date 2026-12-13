@@ -60,6 +60,14 @@ test("reaching 100% at once: one notification, the lower threshold doesn't follo
   expect(await limitAlertFor(1, now)).toBeNull();
 });
 
+test('8.3.5: the month over and its week over at once — the notification is about the month', async () => {
+  await setPlanAmount(ym, 1, 100000, 'limit', 'GEL', 'week');
+  await spend(120000);
+  const alert = await limitAlertFor(1, now);
+  expect(alert?.title).toMatch(/— план на .+ превышен$/);
+  expect(await limitAlertFor(1, now)).toBeNull();
+});
+
 test('fixed payments, categories without a plan and the setting off: no notification', async () => {
   await setPlanAmount(ym, 1, 100000, 'fixed', 'GEL');
   await spend(100000);

@@ -17,6 +17,7 @@ import {
 } from '@tests/app/app';
 import { buy, ops, planned, on } from '@tests/e2e/seeds';
 import { emitTransactionsChanged } from '@/domain/events';
+import { ingestSms } from '@/ingest/ingest';
 import { getDb } from '@/db';
 import { getSetting } from '@/db/settings';
 import { createCategory } from '@/db/categories';
@@ -701,4 +702,38 @@ describe('periods without spending, a plan, a rate', () => {
     await period('За год');
     expect(await screen.findByText('Для среднего в месяц нужен хотя бы один полный месяц с данными.')).toBeTruthy();
   });
+});
+
+test('5.1.17: an operation coming while the stats are open — the numbers follow at once', async () => {
+  await openStats();
+  const before = block('🛒 Продукты');
+  const d = new Date();
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const when = `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  await act(async () => {
+    await ingestSms({ sender: 'TBC', body: `100.00GEL\n(*1234)\nSPAR\n${when}`, timestamp: Date.now() });
+  });
+  await waitFor(() => expect(block('🛒 Продукты')).not.toEqual(before));
+  expect(await screen.findByText(/^из 2.460.₾$/)).toBeTruthy();
+});
+
+test('5.2.9: ⓘ under a limit — what it means in words; «Как посчитано ›» shows the formula, «Скрыть расчёт ⌃» folds it; «Понятно»', async () => {
+  await openStats();
+  await period('За неделю');
+  await tap(within(rowOf('☕️ Кафе и рестораны')).getByLabelText('Как считается категория'));
+  const sheet = () => {
+    const all = screen.getAllByTestId('open-sheet');
+    return within(all[all.length - 1]);
+  };
+  await waitFor(() => expect(sheet().getByText('Как посчитано ›')).toBeTruthy());
+  expect(sheet().getAllByText(/Кафе и рестораны/).length).toBeGreaterThan(0);
+  const shown = () => sheet().queryAllByText(/=/).length;
+  const folded = shown();
+  await tap('Как посчитано ›');
+  await waitFor(() => expect(shown()).toBeGreaterThan(folded));
+  await tap('Скрыть расчёт ⌃');
+  await waitFor(() => expect(shown()).toBe(folded));
+  expect(sheet().getByText('Как посчитано ›')).toBeTruthy();
+  await tap('Понятно');
+  await waitFor(() => expect(screen.queryByText('Как посчитано ›')).toBeNull());
 });

@@ -473,3 +473,42 @@ test('2.7.18: «Покупка» — «Обдуманная» / «Импульс
   await back();
   expect(await screen.findByText('Импульсивная')).toBeTruthy();
 });
+
+test("2.7.15: the merchant's category changed on its page opened from the card — saved, the card shows it at once", async () => {
+  await tap('SPAR');
+  await tap('SPAR ›');
+  expect(await screen.findByText('Удалить мерчанта')).toBeTruthy();
+  await tap('Сменить');
+  await tap('☕️ Кафе и рестораны');
+  await tap('Сохранить');
+  // its past operation (this one) goes along
+  expect(await screen.findByText('Категория «☕️ Кафе и рестораны» для «SPAR»')).toBeTruthy();
+  await tap('☕️ Кафе и рестораны');
+  // saved: the merchant's page closes — the card under it again
+  expect(await screen.findByText('Удалить операцию')).toBeTruthy();
+  expect(screen.queryByText('Удалить мерчанта')).toBeNull();
+  expect(
+    await screen.findByText(
+      'Категория мерчанта «SPAR»: ☕️ Кафе и рестораны. Новые операции мерчанта получают её автоматически.',
+    ),
+  ).toBeTruthy();
+  expect(within(screen.getByTestId('tx-category')).getByText(/Кафе и рестораны/)).toBeTruthy();
+});
+
+test("4.2.9: «Новая категория» in the category sheet — the short form: existing sections only, no colors; made — the operation's", async () => {
+  await tap('GLOVO');
+  await tap('#tx-category');
+  await tap('Новая категория');
+  expect(
+    await screen.findByText('Цвет подберётся сам. Изменить категорию полностью можно в Настройки → Категории.'),
+  ).toBeTruthy();
+  expect(screen.getByText('Раздел')).toBeTruthy();
+  // (the sections there are also the sheet's under it)
+  expect(screen.getAllByText('Без раздела').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Новый раздел')).toBeNull();
+  expect(screen.queryByLabelText('Цвет автоматически')).toBeNull();
+  await fireEvent.changeText(screen.getByPlaceholderText('Например, Спорт'), 'Подарки');
+  await tap('Создать');
+  await waitFor(async () => expect(await opsOf('GLOVO')).toMatchObject([{ c: 'Подарки' }]));
+  expect(within(await screen.findByTestId('tx-category')).getByText(/Подарки/)).toBeTruthy();
+});

@@ -1,7 +1,7 @@
 // 2.1: the operations by day.
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
-import { backToTabs, openApp, rowOf, screen, tap, pressAction } from '@tests/app/app';
-import { buy, daysAgo, ops } from '@tests/e2e/seeds';
+import { backToTabs, openApp, rowOf, screen, scrollTo, tap, pressAction } from '@tests/app/app';
+import { at, buy, daysAgo, ops } from '@tests/e2e/seeds';
 import { getDb } from '@/db';
 import { splitTransaction } from '@/db/parts';
 
@@ -127,4 +127,41 @@ test('2.1.11 «＋» stays while scrolling either way', async () => {
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
   await at(100);
   expect(screen.getByLabelText('Добавить операцию')).toBeTruthy();
+});
+
+test('2.1.7: 120 operations load 50 at a time while scrolling — none twice, none missed where the pages meet', async () => {
+  await openApp(async () => {
+    // each its own amount (1…120 ₾), four a day at the same time: pages meet within such ties (50/51, 100/101)
+    for (let i = 1; i <= 120; i++) await buy('SHOP', i, at(Math.ceil(i / 4), 10));
+  });
+  await screen.findByText('−1.00\u00a0₾');
+  // (the unwindowed list here asks for the next pages by itself: what matters is where the pages meet)
+  await scrollTo('operations-list', '−120.00\u00a0₾');
+  for (let i = 1; i <= 120; i++) expect(screen.getAllByText(`−${i}.00\u00a0₾`)).toHaveLength(1);
+});
+
+test('2.1.9: pulling down reloads the list', async () => {
+  await openApp(ops);
+  await screen.findByText('SPAR');
+  // written to the database past the app (no change told): not shown until pulled
+  const id = await buy('PULLED', 7, at(0, 11));
+  await (await getDb()).run('UPDATE transactions SET seen_at = 1 WHERE id = ?', [id]);
+  expect(screen.queryByText('PULLED')).toBeNull();
+  await fireEvent(screen.getByTestId('operations-list'), 'refresh');
+  expect(await screen.findByText('PULLED')).toBeTruthy();
+});
+
+test('2.1.5, 2.7.13: a refund settled on its purchase earlier — «✓ учтён в покупке» in its row, on its card instead of the category', async () => {
+  await openApp(async () => {
+    await ops();
+    const db = await getDb();
+    await db.run(
+      "UPDATE transactions SET refund_settled_at = 1, category_id = NULL, category_source = NULL WHERE kind = 'refund'",
+    );
+  });
+  expect(await screen.findByText(/^✓ учтён в покупке · \d\d:\d\d$/)).toBeTruthy();
+  await tap('Возврат · ZARA');
+  expect(await screen.findByText('✓ Возврат учтён в покупке')).toBeTruthy();
+  expect(screen.queryByText('Сменить')).toBeNull();
+  expect(screen.queryByText('Тип операции')).toBeNull();
 });
