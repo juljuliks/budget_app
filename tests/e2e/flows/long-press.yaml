@@ -1,0 +1,50 @@
+# 5.1.20: the long press on a category in the stats (a real touch, held then released in place): the buttons stay,
+# Back closes them; «Динамика», «Категория», «В план» — and the plan's sheet saved by «Сохранить» with the keyboard
+# open (the button above it, not under).
+appId: com.budgetapp
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Меню'
+    timeout: 60000
+# the tab (a tap right after the start may be lost while the list is still being drawn): tapped again until it shows
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: 'Статистика'
+      - extendedWaitUntil:
+          visible: 'Потрачено'
+          timeout: 10000
+- scrollUntilVisible: { element: '🚕 Такси', timeout: 20000, centerElement: true }
+# held and released in place: the buttons stay; Back closes them
+- longPressOn: '🚕 Такси'
+- extendedWaitUntil:
+    visible: 'В план'
+    timeout: 10000
+- assertVisible: 'Динамика'
+- back
+- assertNotVisible: 'В план'
+# «Динамика»: the category's dynamics
+- longPressOn: '🚕 Такси'
+- tapOn: 'Динамика'
+- extendedWaitUntil:
+    visible: 'Нажмите на столбик — сумма месяца'
+    timeout: 10000
+- back
+# «Категория»: its page
+- scrollUntilVisible: { element: '🚕 Такси', timeout: 20000, centerElement: true }
+- longPressOn: '🚕 Такси'
+- tapOn: 'Категория'
+- extendedWaitUntil:
+    visible: 'В плане'
+    timeout: 10000
+- back
+# «В план»: the amount it spent offered; the keyboard open, «Сохранить» still tapped (not the keyboard)
+- scrollUntilVisible: { element: '🚕 Такси', timeout: 20000, centerElement: true }
+- longPressOn: '🚕 Такси'
+- tapOn: 'В план'
+- tapOn: '60'
+- tapOn: 'Сохранить'
+- extendedWaitUntil:
+    visible: 'План «🚕 Такси» сохранён'
+    timeout: 10000

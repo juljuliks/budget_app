@@ -6,7 +6,7 @@ import fs from 'fs';
 import { openDatabase } from '../../src/db/driver';
 import { closeDb, useDb } from '../../src/db';
 import { setRatesFetcher } from '../../src/fx/nbg';
-import { base, done, empty, lateFund, planned } from './seeds';
+import { base, done, empty, lateFund, longList, planned } from './seeds';
 
 setRatesFetcher(async () => []);
 
@@ -24,6 +24,9 @@ const SEEDS: Record<string, () => Promise<void>> = {
   'sms-receive': empty,
   'fund-late': lateFund,
   'year-report': planned,
+  'long-list': longList,
+  back: planned,
+  'long-press': planned,
 };
 
 async function main(flow: string, out: string) {

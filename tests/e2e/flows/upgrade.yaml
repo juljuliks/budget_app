@@ -15,9 +15,12 @@ appId: com.budgetapp
     visible: 'носки и молоко'
     timeout: 15000
 - back
-- tapOn: 'Статистика'
-# the month's stats draw on the migrated plan (whichever month the emulator is in)
-- extendedWaitUntil:
-    visible: 'Потрачено'
-    timeout: 15000
+# the tab (a tap right after the start may be lost while the list is still being drawn): tapped again until it shows
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: 'Статистика'
+      - extendedWaitUntil:
+          visible: 'Потрачено'
+          timeout: 10000
 - assertVisible: 'Траты'

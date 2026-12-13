@@ -47,6 +47,8 @@ Gradle — только JDK 17: `JAVA_HOME=$(/usr/libexec/java_home -v 17)` (п�
 
 ## Тесты
 
+- Как писать тест (имя с номером кейса, что проверять, ожидания и act, время, мигание, Maestro) —
+  [tests/RULES.md](tests/RULES.md): прочитать перед новым тестом.
 - Тесты — рядом с кодом (ARCHITECTURE.md «Тесты»): модульный `X.test.ts(x)` возле `X.ts(x)`, сценарий
   `<тема>.screen.test.tsx` в папке экрана, с которого он начинается. В `tests/` — план, хелперы, seed'ы, фикстуры,
   Maestro; что где и карта покрытия — [tests/README.md](tests/README.md). Общее из `tests/` — через `@tests/`.

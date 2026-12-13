@@ -250,10 +250,11 @@
 - **Prettier и общие правила ESLint**: ESLint с лимитами и слоями уже есть (`eslint.config.js`, `typescript-eslint` —
   только парсер); добавить `typescript-eslint` recommended, Prettier и скрипт `format`.
 - **Тесты**: покрытие в `jest.config.js`.
-- **Smoke на устройстве** (после сверки плана с тестами 2026-12-13; пробелы Jest, сквозные сценарии 9.15, Maestro
-  `upgrade` 9.3 и `restore` 9.9.3 — сделаны): Maestro на release-сборке — то, что Jest подменяет: подгрузка и вёрстка
-  списков (2.1.7, 2.5.16), донат и меню долгого нажатия (5.1.20), «Назад» Android (2.3.10, 9.6), формат сумм и дат на
-  Hermes, клавиатура над кнопками внизу.
+- **Список операций тормозит на длинной истории** (нашёл Maestro `long-list`, 2026-12-13): release-сборка на эмуляторе,
+  120 операций — после фильтра категории или подгрузки страницы logcat пишет `VirtualizedList: You have a large list
+that is slow to update` с `dt` 4–13 с; список в это время не отвечает на прокрутку. Проверить на телефоне, затем —
+  `getItemLayout` / меньше `windowSize`, строка (`TransactionItem`) — в `memo`, пересборка `sections` по каждой
+  странице.
 - **Маски дней — в тип** (ARCHITECTURE.md «Типы»): `weekdays` (бит i — день недели с пн) и `days` (бит d − 1 — число
   месяца) идут по коду как `number`, а `& (1 << i)` повторяется в `regularTimes`, `RegularFields`, `regularNote`,
   `MergeCategoriesSheet`. В базе маски оставить, в коде перейти на `Weekday[]` / `number[]` с переводом в одном месте,

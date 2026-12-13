@@ -1,0 +1,61 @@
+# 2.1.7, 2.5.16: the list on the device (a real FlatList, windowed): 120 operations load by 50 while scrolling, none
+# missed where the pages meet; filtered by a category and scrolled down, two bottom rows moved to another category —
+# the list drawn again from the top, its rows not under the day headers: a tap opens the row tapped.
+appId: com.budgetapp
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'SHOP001'
+    timeout: 60000
+# down to the last: the pages load while scrolling (fast: a fling may skip rows)
+- scrollUntilVisible: { element: 'SHOP120', speed: 90, timeout: 180000 }
+# then up across where the pages meet (100/101, 50/51): none missed. Swiped within the list: the header with the search
+# and the filters stays (Maestro's own scroll up starts there and moves nothing)
+- repeat:
+    while: { notVisible: 'SHOP101' }
+    times: 15
+    commands:
+      - swipe: { start: '50%, 55%', end: '50%, 80%', duration: 700 }
+- assertVisible: 'SHOP101'
+- repeat:
+    while: { notVisible: 'SHOP100' }
+    times: 5
+    commands:
+      - swipe: { start: '50%, 55%', end: '50%, 80%', duration: 700 }
+- assertVisible: 'SHOP100'
+- repeat:
+    while: { notVisible: 'SHOP051' }
+    times: 60
+    commands:
+      - swipe: { start: '50%, 55%', end: '50%, 80%', duration: 700 }
+- assertVisible: 'SHOP051'
+- repeat:
+    while: { notVisible: 'SHOP050' }
+    times: 5
+    commands:
+      - swipe: { start: '50%, 55%', end: '50%, 80%', duration: 700 }
+- assertVisible: 'SHOP050'
+# 2.5.16: a category filter, then scrolled to the bottom (every page loaded)
+- tapOn: { id: 'filter-category' }
+- tapOn: '.*Продукты'
+- tapOn: 'Готово'
+- extendedWaitUntil:
+    visible: 'SHOP001'
+    timeout: 15000
+- scrollUntilVisible: { element: 'SHOP120', speed: 90, timeout: 180000 }
+- longPressOn: 'SHOP120'
+- tapOn: 'SHOP119'
+- tapOn: 'Категория \(2\)'
+- tapOn: '.*Такси'
+- extendedWaitUntil:
+    visible: 'Категория «🚕 Такси» назначена.*'
+    timeout: 15000
+# fewer rows than were loaded: drawn again from the top; the moved ones are gone (the filter is «Продукты»); a tap opens the row tapped
+- extendedWaitUntil:
+    visible: 'SHOP001'
+    timeout: 15000
+- assertNotVisible: 'SHOP120'
+- tapOn: 'SHOP002'
+- extendedWaitUntil:
+    visible: 'SHOP002 ›'
+    timeout: 15000

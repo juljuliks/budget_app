@@ -117,6 +117,32 @@ switch (flow) {
     expect("the merchants' categories", [ruleOf('SPAR'), ruleOf('ZARA')], ['Продукты', 'Одежда']);
     break;
   }
+  case 'long-list':
+    expect(
+      'the two moved to «Такси», the rest in «Продукты»',
+      db
+        .prepare(
+          "SELECT c.name, count(*) AS n, group_concat(CASE WHEN c.name = 'Такси' THEN t.raw_merchant END) AS moved FROM transactions t JOIN categories c ON c.id = t.category_id GROUP BY c.name ORDER BY c.name",
+        )
+        .all(),
+      [
+        { name: 'Продукты', n: 118, moved: null },
+        { name: 'Такси', n: 2, moved: 'SHOP119,SHOP120' },
+      ],
+    );
+    break;
+  case 'long-press':
+    expect(
+      "«🚕 Такси» in this month's plan: what it spent",
+      db
+        .prepare(
+          "SELECT p.limit_minor AS a FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE c.name = 'Такси' AND p.ym = strftime('%Y-%m', 'now', 'localtime')",
+        )
+        .get(),
+      { a: 6000 },
+    );
+    break;
+  case 'back':
   case 'lock-start':
   case 'fund-late':
   case 'year-report':

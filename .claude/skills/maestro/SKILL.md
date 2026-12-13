@@ -36,6 +36,9 @@ tests/e2e/run.sh sms-receive              # один сценарий (все �
 
 ## Грабли (каждая стоила времени)
 
+Общие правила сценария (прокрутка вверх в «Операциях», потерянный тап после запуска, тап по уникальному тексту,
+быстрый свайп проскакивает строки) — [tests/RULES.md](../../../tests/RULES.md) «Maestro».
+
 - `launchApp` по умолчанию выдаёт ВСЕ разрешения — для отказа — `launchApp: permissions: { android.permission.READ_SMS: unset, … }` (как в `import-denied.yaml`).
 - READ_SMS выдаётся вместе с RECEIVE_SMS (одна группа).
 - `hideKeyboard` жмёт Back (закрывает лист) — вместо него `pressKey: Enter`.

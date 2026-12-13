@@ -1,0 +1,66 @@
+# 2.3.10, 9.6: Android's Back — closes the open sheet; from an operation, a merchant, a page over the tabs — one step
+# back, to the tab it was opened from.
+appId: com.budgetapp
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Меню'
+    timeout: 60000
+# a sheet: closed, the list stays
+- tapOn: { id: 'filter-category' }
+- extendedWaitUntil:
+    visible: 'Категории'
+    timeout: 10000
+- back
+- assertNotVisible: 'Категории'
+- assertVisible: 'Поиск.*'
+# an operation's page → the list
+- scrollUntilVisible: { element: 'CINEMA', timeout: 30000, centerElement: true }
+- tapOn: 'CINEMA'
+- extendedWaitUntil:
+    visible: 'CINEMA ›'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: 'Поиск.*'
+    timeout: 10000
+# from «Статистика»: «Мерчанты» → a merchant → back to «Мерчанты» → back to «Статистика»
+# the tab (a tap right after the start may be lost while the list is still being drawn): tapped again until it shows
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: 'Статистика'
+      - extendedWaitUntil:
+          visible: 'Потрачено'
+          timeout: 10000
+- tapOn: 'Меню'
+- tapOn: 'Мерчанты'
+- tapOn: 'ZARA'
+- extendedWaitUntil:
+    visible: '.*операци.*₾ ›'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: 'BOLT'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: 'Потрачено'
+    timeout: 10000
+# «Категории», «Настройки» → back to the tab
+- tapOn: 'Меню'
+- tapOn: 'Категории'
+- extendedWaitUntil:
+    visible: '.*Такси'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: 'Потрачено'
+    timeout: 10000
+- tapOn: 'Меню'
+- tapOn: 'Настройки'
+- tapOn: 'Приложение'
+- back
+- extendedWaitUntil:
+    visible: 'Потрачено'
+    timeout: 10000

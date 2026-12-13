@@ -240,6 +240,15 @@ export async function planned() {
 }
 
 /**
+ * A long list for paging: 120 purchases in «🛒 Продукты», SHOP001 (1 ₾, yesterday) … SHOP120 (120 ₾, 30 days ago), four a
+ * day at the same time — the pages of 50 meet within such ties (SHOP050/051, SHOP100/101).
+ */
+export async function longList() {
+  const food = await category('Продукты', '🛒');
+  for (let i = 1; i <= 120; i++) await buy(`SHOP${String(i).padStart(3, '0')}`, i, at(Math.ceil(i / 4), 10), food);
+}
+
+/**
  * `planned` and a fund that can't make it: «👕 Одежда» — 4 000 ₾ by the end of the month after next (≈ 1 330 a month;
  * the month leaves it ≈ 940).
  */
