@@ -49,8 +49,7 @@ const COLUMNS = `v.id, v.payment_id, v.since_ym, v.start_minor, v.closed_ym, v.r
 const asSaving = (r: Row): Saving => ({ ...withPeriod(r), currency: asCurrency(r.currency) });
 
 /** The savings that count in `ym`: started by then, not closed before it (one closed in it gives back what it had). */
-async function savingsIn(ym: string, db?: Db): Promise<Saving[]> {
-  db ??= await getDb();
+async function savingsIn(ym: string, db: Db): Promise<Saving[]> {
   return (
     await db.all<Row>(
       `SELECT ${COLUMNS} FROM payment_savings v JOIN recurring_payments s ON s.id = v.payment_id

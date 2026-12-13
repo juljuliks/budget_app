@@ -349,12 +349,16 @@ describe('migrations', () => {
     const early = openDatabase(':memory:');
     await migrate(early, MIGRATIONS.slice(0, 42));
     await early.run('ALTER TABLE subscriptions RENAME TO recurring_payments');
+    // a saving made before it had created_at: 0
+    await early.run('ALTER TABLE sub_savings DROP COLUMN created_at');
+    await early.run("INSERT INTO sub_savings (id, sub_id, since_ym, start_minor) VALUES (4, 1, '2026-10', 0)");
     await migrate(early);
     expect(
       await early.get(
         "SELECT count(*) AS n FROM sqlite_master WHERE name IN ('recurring_payments', 'payment_savings', 'payment_contributions')",
       ),
     ).toEqual({ n: 3 });
+    expect(await early.get('SELECT id, created_at FROM payment_savings')).toEqual({ id: 4, created_at: 0 });
   });
 
   test('migration 44: an obligatory payment of this month on is a repeating one — the day after its last spending, counted from it', async () => {
@@ -362,9 +366,11 @@ describe('migrations', () => {
     const db = openDatabase(':memory:');
     await migrate(db, MIGRATIONS.slice(0, 43));
     await db.run("INSERT INTO categories (id, name, emoji) VALUES (90, 'Квартира', '🏠'), (91, 'Спорт', '🏋️')");
-    await db.run("INSERT INTO plan_months (ym) VALUES ('2026-09'), ('2026-10')");
+    await db.run("INSERT INTO plan_months (ym) VALUES ('2026-09'), ('2026-10'), ('2026-11')");
+    // "Квартира" in November too: still one payment
     await db.run(`INSERT INTO plan_items (ym, category_id, limit_minor, kind, currency) VALUES
-      ('2026-09', 90, 60000, 'fixed', 'USD'), ('2026-10', 90, 60000, 'fixed', 'USD'), ('2026-10', 91, 30000, 'fixed', 'GEL')`);
+      ('2026-09', 90, 60000, 'fixed', 'USD'), ('2026-10', 90, 60000, 'fixed', 'USD'), ('2026-10', 91, 30000, 'fixed', 'GEL'),
+      ('2026-11', 90, 60000, 'fixed', 'USD')`);
     // rent paid by a transfer on 1 October; no spending in "Спорт"
     await db.run(
       `INSERT INTO transactions (bank, kind, amount_minor, currency, merchant_key, category_id, category_source, occurred_at, raw_sms, sms_hash)
@@ -397,6 +403,7 @@ describe('migrations', () => {
       { ym: '2026-09', category_id: 90, kind: 'fixed' },
       { ym: '2026-10', category_id: 90, kind: 'subs' },
       { ym: '2026-10', category_id: 91, kind: 'fixed' },
+      { ym: '2026-11', category_id: 90, kind: 'subs' },
     ]);
   });
 
@@ -516,22 +523,32 @@ describe('migrations', () => {
     jest.useFakeTimers({ now: new Date('2026-10-20T12:00:00'), advanceTimers: true });
     const db = openDatabase(':memory:');
     await migrate(db, MIGRATIONS.slice(0, 48));
-    await db.run("INSERT INTO categories (id, name) VALUES (90, 'Подарки'), (91, 'Еда')");
-    await db.run("INSERT INTO plan_months (ym) VALUES ('2026-09'), ('2026-10')");
+    await db.run("INSERT INTO categories (id, name) VALUES (90, 'Подарки'), (91, 'Еда'), (92, 'Аренда')");
+    await db.run("INSERT INTO plan_months (ym) VALUES ('2026-09'), ('2026-10'), ('2026-11')");
+    // "Подарки" in November too — still one payment; "Аренда" has its payment already — no other
     await db.run(`INSERT INTO plan_items (ym, category_id, limit_minor, pinned, kind, currency) VALUES
-      ('2026-09', 90, 5000, 1, 'fixed', 'GEL'), ('2026-10', 90, 5000, 1, 'fixed', 'GEL'), ('2026-10', 91, 60000, 1, 'limit', 'GEL')`);
+      ('2026-09', 90, 5000, 1, 'fixed', 'GEL'), ('2026-10', 90, 5000, 1, 'fixed', 'GEL'), ('2026-10', 91, 60000, 1, 'limit', 'GEL'),
+      ('2026-11', 90, 5000, 1, 'fixed', 'GEL'), ('2026-10', 92, 90000, 1, 'fixed', 'GEL')`);
+    await db.run(
+      "INSERT INTO recurring_payments (category_id, merchant_key, name, amount_minor, currency, since_ym, created_at) VALUES (92, 'LANDLORD', 'Аренда', 90000, 'GEL', '2026-10', 0)",
+    );
     await migrate(db);
     jest.useRealTimers();
     expect(await db.all('SELECT ym, category_id, pinned FROM plan_items ORDER BY ym, category_id')).toEqual([
       { ym: '2026-09', category_id: 90, pinned: 1 },
       { ym: '2026-10', category_id: 90, pinned: 0 },
       { ym: '2026-10', category_id: 91, pinned: 1 },
+      { ym: '2026-10', category_id: 92, pinned: 0 },
+      { ym: '2026-11', category_id: 90, pinned: 0 },
     ]);
     // "Подарки": the same amount each month as its own payment ("Траты категории"), without a day
     expect(
-      await db.all('SELECT category_id, merchant_key, name, amount_minor, period_months, due FROM recurring_payments'),
+      await db.all(
+        'SELECT category_id, merchant_key, name, amount_minor, period_months, due FROM recurring_payments ORDER BY category_id',
+      ),
     ).toEqual([
       { category_id: 90, merchant_key: null, name: 'Подарки', amount_minor: 5000, period_months: 1, due: null },
+      { category_id: 92, merchant_key: 'LANDLORD', name: 'Аренда', amount_minor: 90000, period_months: 1, due: null },
     ]);
     expect(await db.all('SELECT id, recurring, by_merchant FROM categories WHERE id IN (90, 91) ORDER BY id')).toEqual([
       { id: 90, recurring: 1, by_merchant: 0 },

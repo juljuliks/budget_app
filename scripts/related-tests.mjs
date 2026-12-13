@@ -269,25 +269,30 @@ if (LIST) {
 const report = [];
 let failedTests = 0;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'related-tests-'));
-if (selected.length) {
-  const args = ['jest', '--maxWorkers=2', '--silent', '--runTestsByPath', ...selected, '--json'];
-  args.push(`--outputFile=${tmp}/results.json`);
-  if (checked.length) {
+// the two projects apart (logic — ts-jest, ui — babel): each maps a file's statements and branches its own way, so
+// Jest's merge of the two counts the same code twice and points at the wrong lines; their coverage is joined below
+const PROJECTS = [
+  ['logic', selected.filter((f) => !f.endsWith('.tsx'))],
+  ['ui', selected.filter((f) => f.endsWith('.tsx'))],
+].filter(([, tests]) => tests.length);
+for (const [name, tests] of PROJECTS) {
+  const args = ['jest', '--selectProjects', name, '--maxWorkers=2', '--silent', '--json'];
+  args.push(`--outputFile=${tmp}/${name}.json`);
+  if (checked.length)
     args.push(
       '--coverage',
-      `--coverageDirectory=${tmp}/cov`,
+      `--coverageDirectory=${tmp}/cov-${name}`,
       '--coverageReporters=json',
-      '--coverageReporters=json-summary',
+      '--coverageThreshold={}',
+      `--collectCoverageFrom=${checked.length > 1 ? `{${checked.join(',')}}` : checked[0]}`,
     );
-    args.push('--coverageThreshold={}', ...checked.map((f) => `--collectCoverageFrom=${f}`));
-  }
-  spawnSync('npx', args, { stdio: ['ignore', 'ignore', 'ignore'] });
+  spawnSync('npx', [...args, '--runTestsByPath', ...tests], { stdio: ['ignore', 'ignore', 'ignore'] });
   const strip = (s) => s.replace(/\u001b\[[0-9;]*m/g, '');
   let results;
   try {
-    results = JSON.parse(fs.readFileSync(`${tmp}/results.json`, 'utf8'));
+    results = JSON.parse(fs.readFileSync(`${tmp}/${name}.json`, 'utf8'));
   } catch {
-    report.push('Jest did not run: try `npx jest --runTestsByPath ' + selected.join(' ') + '`.');
+    report.push(`Jest did not run: try \`npx jest --selectProjects ${name} --runTestsByPath ${tests.join(' ')}\`.`);
   }
   for (const r of results?.testResults ?? []) {
     const file = posix(path.relative(ROOT, r.name));
@@ -309,39 +314,69 @@ if (selected.length) {
   }
 }
 
-const low = [];
-if (checked.length) {
-  const read = (n) => {
+/**
+ * A file's coverage joined over the projects that ran it: a line — any statement starting on it run in either; a
+ * branch — by its line, kind and place among that line's branches of the kind (the two transforms differ in columns).
+ */
+function joined(abs) {
+  const lines = new Map();
+  const branches = new Map();
+  for (const [name] of PROJECTS) {
+    let c;
     try {
-      return JSON.parse(fs.readFileSync(`${tmp}/cov/${n}`, 'utf8'));
+      c = JSON.parse(fs.readFileSync(`${tmp}/cov-${name}/coverage-final.json`, 'utf8'))[abs];
     } catch {
-      return {};
-    }
-  };
-  const summary = read('coverage-summary.json');
-  const final = read('coverage-final.json');
-  for (const f of checked) {
-    const t = threshold(f);
-    const abs = path.join(ROOT, f);
-    const s = summary[abs];
-    if (!s) {
-      low.push(`${f}: no test runs it (lines 0% < ${t.lines}%) — write its test (ARCHITECTURE.md «Тесты»)`);
       continue;
     }
-    if (s.lines.pct >= t.lines && s.branches.pct >= t.branches) continue;
-    const lines = new Set();
-    const c = final[abs];
-    for (const [id, n] of Object.entries(c?.s ?? {})) if (!n) lines.add(c.statementMap[id].start.line);
-    for (const [id, ns] of Object.entries(c?.b ?? {}))
-      ns.forEach((n, i) => !n && lines.add((c.branchMap[id].locations[i] ?? c.branchMap[id].loc).start.line));
-    const ranges = [...lines]
-      .sort((a, b) => a - b)
-      .slice(0, 15)
-      .join(', ');
-    low.push(
-      `${f}: lines ${s.lines.pct}% (≥ ${t.lines}), branches ${s.branches.pct}% (≥ ${t.branches}); not covered at lines ${ranges}`,
-    );
+    // collected but not loaded by this project's tests: all zeros, not a verdict
+    if (!c || !Object.values(c.s).some(Boolean)) continue;
+    for (const [id, n] of Object.entries(c.s)) {
+      const l = c.statementMap[id].start.line;
+      lines.set(l, (lines.get(l) ?? 0) + n);
+    }
+    const all = Object.entries(c.b)
+      .flatMap(([id, ns]) =>
+        ns.map((n, i) => ({ n, type: c.branchMap[id].type, loc: c.branchMap[id].locations[i] ?? c.branchMap[id].loc })),
+      )
+      .filter((b) => b.loc?.start.line != null)
+      .sort((a, b) => a.loc.start.line - b.loc.start.line || a.loc.start.column - b.loc.start.column);
+    const seen = new Map();
+    for (const b of all) {
+      const at = `${b.loc.start.line}:${b.type}`;
+      const i = seen.get(at) ?? 0;
+      seen.set(at, i + 1);
+      const k = `${at}#${i}`;
+      branches.set(k, { line: b.loc.start.line, n: (branches.get(k)?.n ?? 0) + b.n });
+    }
   }
+  if (!lines.size) return null;
+  const pct = (covered, all) => (all ? Math.round((covered / all) * 10000) / 100 : 100);
+  const bs = [...branches.values()];
+  return {
+    lines: pct([...lines.values()].filter(Boolean).length, lines.size),
+    branches: pct(bs.filter((b) => b.n).length, bs.length),
+    missed: [
+      ...new Set([...[...lines].filter(([, n]) => !n).map(([l]) => l), ...bs.filter((b) => !b.n).map((b) => b.line)]),
+    ],
+  };
+}
+
+const low = [];
+for (const f of checked) {
+  const t = threshold(f);
+  const c = joined(path.join(ROOT, f));
+  if (!c) {
+    low.push(`${f}: no test runs it (lines 0% < ${t.lines}%) — write its test (ARCHITECTURE.md «Тесты»)`);
+    continue;
+  }
+  if (c.lines >= t.lines && c.branches >= t.branches) continue;
+  const at = c.missed
+    .sort((a, b) => a - b)
+    .slice(0, 15)
+    .join(', ');
+  low.push(
+    `${f}: lines ${c.lines}% (≥ ${t.lines}), branches ${c.branches}% (≥ ${t.branches}); not covered at lines ${at}`,
+  );
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 

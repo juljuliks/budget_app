@@ -6,14 +6,19 @@ import { subscriptionsCategoryId } from '@/db/categories';
 import { listPlan, monthStats, setPlanBudget } from '@/db/plans';
 import {
   deletePayment,
+  openSaving,
   restorePayment,
   savePayment,
   savedNow,
   savingFor,
   savingMonths,
+  savingEffects,
+  savingLedger,
   savingOfTransaction,
+  savingSpend,
   startSaving,
   stopSaving,
+  storeContributions,
   undoSaving,
 } from '@/db/recurring';
 import { everyMonths } from '@/domain/period';
@@ -147,5 +152,52 @@ describe('saving up for a subscription', () => {
     expect(await subsItem('2026-10')).toBe(0);
     await restorePayment(id, deleted);
     expect(await subsItem('2026-10')).toBe(1200);
+  });
+});
+
+describe('a saving at its edges', () => {
+  const run = async (sql: string, args: unknown[] = []) => (await getDb()).run(sql, args as never);
+
+  test('its months up to now, the effects of this month, the contributions kept from the current month on', async () => {
+    const id = await savePayment({ ...YANDEX, due: '2027-01-29' });
+    await startSaving(id, 0);
+    const v = (await openSaving(id))!;
+    expect((await savingLedger(v)).months.map((m) => [m.ym, m.contribution])).toEqual([['2026-10', 1200]]);
+    expect((await savingEffects('2026-10')).map((e) => [e.saving.id, e.minor])).toEqual([[v.id, 1200]]);
+    // a past month — kept as it was; the current one — as its plan has it
+    await run('UPDATE payment_contributions SET minor = 1');
+    await storeContributions('2026-09');
+    expect(await (await getDb()).all('SELECT ym, minor FROM payment_contributions')).toEqual([
+      { ym: '2026-10', minor: 1 },
+    ]);
+    await storeContributions('2026-10');
+    expect(await (await getDb()).all('SELECT ym, minor FROM payment_contributions')).toEqual([
+      { ym: '2026-10', minor: 1200 },
+    ]);
+  });
+
+  test("made before created_at was kept (0): counted from its month's start; without a category — no spending of its own", async () => {
+    const id = await savePayment({ ...YANDEX, due: '2026-10-29' });
+    await startSaving(id, 4500);
+    await charge('YANDEX', 4500, '2026-10-29T10:00:00');
+    await run('UPDATE payment_savings SET created_at = 0');
+    const v = (await openSaving(id))!;
+    expect((await savingLedger(v)).months[0]).toMatchObject({ ym: '2026-10', spent: 4500 });
+    await run('UPDATE recurring_payments SET category_id = NULL');
+    const none = (await openSaving(id))!;
+    expect((await savingLedger(none)).months[0]).toMatchObject({ ym: '2026-10', spent: 0 });
+    expect(await savingSpend('2026-10', (minor) => minor)).toEqual(new Map());
+  });
+
+  test('closed in its first month with nothing given back: no effect on the month', async () => {
+    const id = await savePayment({ ...YANDEX, due: '2027-01-29' });
+    await startSaving(id, 0);
+    await run("UPDATE payment_savings SET closed_ym = '2026-10', released_minor = NULL");
+    expect((await savingEffects('2026-10')).map((e) => [e.month, e.released, e.minor])).toEqual([[null, 0, 0]]);
+    expect(await savingSpend('2026-10', (minor) => minor)).toEqual(new Map());
+  });
+
+  test('an operation without a merchant is never paid from a saving', async () => {
+    expect(await savingOfTransaction(1, null, at('2026-10-29T10:00:00'))).toBeNull();
   });
 });
