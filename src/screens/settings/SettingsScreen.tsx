@@ -25,7 +25,7 @@ export default function SettingsScreen() {
   const open = useIsFocused();
   const [tab, setTab] = useState<Tab>('budget');
   return (
-    <ScrollView style={styles.page}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <Segmented options={TABS} value={tab} onChange={setTab} style={styles.tabs} />
       {tab === 'budget' ? <BudgetTab open={open} /> : tab === 'banks' ? <BanksTab /> : <AppTab open={open} />}
     </ScrollView>
@@ -34,5 +34,6 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
+  content: { flexGrow: 1 },
   tabs: { marginHorizontal: space[16], marginTop: space[12], marginBottom: space[12] },
 });
