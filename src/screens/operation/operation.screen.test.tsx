@@ -352,6 +352,13 @@ describe('2.7.16 split between categories', () => {
     await tap('Отменить');
     await waitFor(async () => expect(await parts()).toEqual([{ amount_minor: 1200 }]));
     expect(await screen.findByText('Разделена · 2 категории')).toBeTruthy();
+    // «Изменить»: the split as saved, its part's amount typed in; changed and saved
+    await tap('Изменить');
+    expect(await screen.findByDisplayValue('12')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Сумма: 👕 Одежда'), '10');
+    expect(await screen.findByText('20.00\u00a0₾')).toBeTruthy();
+    await tap('Сохранить');
+    await waitFor(async () => expect(await parts()).toEqual([{ amount_minor: 1000 }]));
   });
 });
 

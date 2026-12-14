@@ -14,7 +14,7 @@ import {
 } from '@tests/app/app';
 import { buy, on, planned } from '@tests/e2e/seeds';
 import { getDb } from '@/db';
-import { setPlanBudget } from '@/db/plans';
+import { setFund, setPlanBudget } from '@/db/plans';
 
 async function openHistory() {
   await openApp(planned);
@@ -320,6 +320,20 @@ describe('7.2.6–7.3.7 the reports as pages', () => {
     expect(
       screen.getAllByText(/^[\d ]+ ₾ в месяц · (перерасход в \d+ из \d+ месяц(а|ев)|без плана)$/).length,
     ).toBeGreaterThan(0);
+  });
+
+  test("7.3.7 the year's stats: «Копилки» — each with its due and whether it is on time", async () => {
+    await openApp(async () => {
+      await planned();
+      const id = (await (await getDb()).get<{ id: number }>("SELECT id FROM categories WHERE name = 'Одежда'"))!.id;
+      await setFund('2026-10', id, { target_minor: 150000, currency: 'GEL', due: '2027-01-31', start_minor: 30000 });
+    });
+    await tap('Статистика');
+    await openHistoryPage();
+    await tap('Итоги 2026 — статистика за год');
+    expect(await screen.findByTestId('year-stats')).toBeTruthy();
+    expect(screen.getByText('Копилки')).toBeTruthy();
+    expect(screen.getByText('к 31 января 2027 · успеваете')).toBeTruthy();
   });
 
   test("7.3.7 back from the year's stats: «История по месяцам» again", async () => {

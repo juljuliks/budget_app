@@ -621,7 +621,10 @@ describe('5.6 the warnings about the locked savings', () => {
     expect(screen.getByText('💰 сэкономлено 0 ₾ из 240 ₾')).toBeTruthy();
     expect(screen.getByText('🔒 отложено 225 ₾ из 300 ₾')).toBeTruthy();
     expect(screen.queryByText(/из прошлых сбережений/)).toBeNull();
-    await tap('Понятно');
+    // a category of it: its amount in the plan to change (this sheet gives way to it)
+    await act(async () => fireEvent.press(screen.getByLabelText('План: Продукты')));
+    expect(await screen.findByDisplayValue('620')).toBeTruthy();
+    await tap('Отмена');
     await spend(400);
     expect(await screen.findByText('⚠ Перерасход зашёл в сбережения: −475 ₾ · Подробнее ›')).toBeTruthy();
     await tap('Перерасход: подробнее');

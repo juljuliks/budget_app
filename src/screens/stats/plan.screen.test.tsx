@@ -590,6 +590,10 @@ describe('6.3 the categories in the plan', () => {
         "SELECT p.limit_minor AS a FROM plan_items p JOIN categories c ON c.id = p.category_id WHERE p.ym = '2026-10' AND c.name = 'Одежда'",
       ),
     ).toEqual({ a: 108000 });
+    // «План» under the ring: its row — the days, how many times, the next one
+    await tap('План');
+    expect(await screen.findByText('пн, чт · 9 × 120\u00a0₾ · 15 окт')).toBeTruthy();
+    await tap('Траты');
     // removed — its payment off: what it took from 🔒 is back, ✏️ «Отложить сразу» — the month's % whole
     await openPlanOf('👕 Одежда');
     await tap('Удалить из плана');

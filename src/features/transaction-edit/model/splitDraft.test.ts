@@ -1,18 +1,11 @@
 // "Разделить по категориям" being edited (features/transaction-edit/model/splitDraft.ts) and a split row's look
 // (entities/transaction/model/parts.ts).
-import {
-  draftFromIds,
-  draftParts,
-  splitDraftOf,
-  splitState,
-  withNewPart,
-  withOwn,
-  withPartCategory,
-} from '@/features/transaction-edit/model/splitDraft';
+import { draftFromIds, draftParts, splitDraftOf, splitState } from '@/features/transaction-edit/model/splitDraft';
 import { partsLabel, splitRow } from '@/entities/transaction/model/parts';
 
 test('the own category takes what the parts leave; saved only with every amount typed and something left', () => {
-  const d = withNewPart(splitDraftOf(1, []), 2);
+  const d = splitDraftOf(1, [{ category_id: 2, amount_minor: 0 }]);
+  d.parts[0].text = '';
   expect(splitState(8640, 'GEL', d)).toMatchObject({ rest: 8640, canSave: false });
   const typed = { ...d, parts: [{ category_id: 2, text: '22' }] };
   const s = splitState(8640, 'GEL', typed);
@@ -47,20 +40,6 @@ test("a selection keeps the operation's category first and amounts already typed
   // the current one is not among them: the previous own, else the first picked
   expect(draftFromIds(9, [3, 2], prev)).toEqual({ own: 3, parts: [{ category_id: 2, text: '10' }] });
   expect(draftFromIds(null, [2], prev)).toEqual({ own: 2, parts: [] });
-});
-
-test('picking categories: no category twice; the own one picked from the parts takes that part in', () => {
-  const d = {
-    own: 1,
-    parts: [
-      { category_id: 2, text: '10' },
-      { category_id: 3, text: '5' },
-    ],
-  };
-  expect(withNewPart(d, 2)).toBe(d);
-  expect(withPartCategory(d, 0, 3)).toBe(d);
-  expect(withPartCategory(d, 0, 4).parts[0].category_id).toBe(4);
-  expect(withOwn(d, 3)).toEqual({ own: 3, parts: [{ category_id: 2, text: '10' }] });
 });
 
 const row = (focus?: number[]) => ({

@@ -15,7 +15,7 @@ import { savedText } from './sheetOptions';
 import type { RegularEvery } from './RegularFields';
 import type { SavingChoice } from '../model/usePaymentSaving';
 import { submitCategoryPayment } from './submitCategoryPayment';
-import { dateNeeded, UNTIL_BEFORE } from './sheetOptions';
+import { UNTIL_BEFORE } from './sheetOptions';
 import type { PlanAmountTarget } from './PlanAmountModal';
 
 type PlanSheetValues = {
@@ -82,7 +82,6 @@ export async function submitPlanSheet({
       ? addMonths(v.next, -months(v.next))
       : v.next
     : null;
-  if (own && !due && !isMonthly(v.period)) return dateNeeded();
   if (own && v.until && due && v.until < due) return UNTIL_BEFORE;
   if (own && v.saving?.startBad) return AMOUNT_HINT;
   // another kind (or a regular payment within the month) for a category with regular payments: they are turned off

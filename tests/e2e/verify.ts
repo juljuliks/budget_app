@@ -115,6 +115,16 @@ switch (flow) {
       { ym: '2026-12', n: 5 },
     ]);
     expect("the merchants' categories", [ruleOf('SPAR'), ruleOf('ZARA')], ['Продукты', 'Одежда']);
+    // 78–79: the fund made before has nothing to put back; 🔒 of both months is the settings' (10 %, none in November)
+    expect('the fund: nothing it replaced', one('SELECT replaced FROM funds'), { replaced: null });
+    expect(
+      "🔒: the settings', not the months' own",
+      db.prepare('SELECT ym, locked_pct AS pct, locked_own AS own FROM plan_months ORDER BY ym').all(),
+      [
+        { ym: '2026-11', pct: null, own: 0 },
+        { ym: '2026-12', pct: 10, own: 0 },
+      ],
+    );
     break;
   }
   case 'long-list':

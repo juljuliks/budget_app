@@ -37,9 +37,6 @@ export const BY_HAND_HINT =
 export const COUNTED_HINT =
   'Сумма считается из списаний подписок категории. Другой вид — сумма вводится вручную, подписки останутся.';
 
-/** A regular payment rarer than monthly: its charge's day is needed (the charges are counted from it). */
-export const dateNeeded = () => 'Выберите дату списания';
-
 export const UNTIL_BEFORE = 'Дата окончания раньше даты списания';
 
 export const PICK_HINT =
