@@ -25,13 +25,16 @@ function Line({ label, value, tone }: { label: string; value: string; tone?: obj
  * Step "Сбережения", in the budget's currency: what the budget left ("Бюджет сентября", "Потрачено", "Осталось от
  * бюджета"), then "За месяц" ("Сколько удалось отложить?": "Да, <осталось>" / "Другая сумма" / "Нет") or "Остаток"
  * (the account). How it is laid out — the funds' contributions, the nearest due first, 🔒 "Отложено сразу",
- * 💰 "Сэкономлено" (or moved to the next month); "Изменить распределение ›" — by hand.
+ * 💰 "Сэкономлено" (or moved to the next month); "Изменить распределение ›" — by hand. Nothing to put aside (the
+ * leftover moved on): no question, the rows only — "В сбережения" puts it back.
  */
 export default function StepSavings({ c, onAnswer, onSplit }: Props) {
   const b = c.budget;
   const money = (minor: number) => formatWithCurrency(minor, c.currency);
   const m = monthWords(c.ym);
   const left = b ? b.amount_minor - b.own_spent_minor : null;
+  // nothing to put aside (the leftover moved on): no question, only where it went
+  const asked = c.ask_minor > 0 || c.funds.length > 0 || c.balance.on;
   const head = c.balance.on && c.balance.delta !== null ? c.balance.delta : (c.put_minor ?? c.ask_minor);
   const pick = (mode: 'month' | 'balance') => {
     if (mode === 'month') {
@@ -65,15 +68,17 @@ export default function StepSavings({ c, onAnswer, onSplit }: Props) {
           <Line label="Осталось от бюджета" value={money(left)} tone={left < 0 ? styles.headOver : styles.headSaved} />
         </>
       ) : null}
-      <Segmented
-        options={[
-          ['month', 'За месяц'],
-          ['balance', 'Остаток'],
-        ]}
-        value={c.balance.on ? 'balance' : 'month'}
-        onChange={pick}
-      />
-      {c.balance.on ? (
+      {asked ? (
+        <Segmented
+          options={[
+            ['month', 'За месяц'],
+            ['balance', 'Остаток'],
+          ]}
+          value={c.balance.on ? 'balance' : 'month'}
+          onChange={pick}
+        />
+      ) : null}
+      {!asked ? null : c.balance.on ? (
         <BalanceAnswer c={c} onAnswer={onAnswer} />
       ) : (
         <>

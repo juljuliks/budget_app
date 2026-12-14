@@ -216,4 +216,17 @@ describe('2.8 there and back', () => {
     expect(await screen.findByText(/^Категория «🛒 Продукты» назначена: 1 операция/)).toBeTruthy();
     expect(await dbState({ ignore: ['app_settings:select_used'] })).toEqual(before);
   });
+
+  test('2.8.12: «Сменить тип» a deposit → «Возврат» → «Пополнение» — in «Пополнение счёта» as the bank sent it', async () => {
+    await openApp(ops);
+    const before = await dbState();
+    await tap('Пополнение · SALARY');
+    await tap('Сменить тип');
+    await tap('Возврат');
+    expect(await screen.findByText('Теперь это возврат')).toBeTruthy();
+    await tap('Сменить тип');
+    await tap('Пополнение');
+    expect(await screen.findByText('Теперь это пополнение')).toBeTruthy();
+    expect(await dbState()).toEqual(before);
+  });
 });

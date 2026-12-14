@@ -51,13 +51,12 @@ export async function categoryDeletePreview(id: number, nowYm = currentYm()): Pr
     past: await bucket('t.category_id = ? AND t.occurred_at < ?', [id, from]),
     merchants: merchants.map((m) => m.name),
     hasPlan: !!plan,
-    payments:
-      (
-        await db.get<{ n: number }>(
-          'SELECT count(*) AS n FROM recurring_payments WHERE category_id = ? AND deleted_at IS NULL',
-          [id],
-        )
-      )?.n ?? 0,
+    // the ones it shows: its subscriptions, its own regular payment while it is one (another kind keeps it hidden)
+    payments: (await db.get<{ n: number }>(
+      `SELECT count(*) AS n FROM recurring_payments p JOIN categories c ON c.id = p.category_id
+        WHERE p.category_id = ? AND p.deleted_at IS NULL AND (p.merchant_key IS NOT NULL OR c.recurring = 1)`,
+      [id],
+    ))!.n,
     saved: await savedInCategory(id),
   };
 }
@@ -122,7 +121,7 @@ export async function sortOutSummary(sourceId: number, ids: number[]): Promise<S
   return {
     moved: [...moved.values()].sort((a, b) => b.n - a.n),
     // the amounts of deleted ones are gone with them: only how many
-    deleted: { n: ids.length - (left?.n ?? 0), totals: [] },
+    deleted: { n: ids.length - left!.n, totals: [] },
   };
 }
 

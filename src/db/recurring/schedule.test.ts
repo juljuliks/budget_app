@@ -61,6 +61,15 @@ describe('subscription schedule', () => {
     ]);
     // made in October with no operation: October has nothing
     expect(monthCharges('2026-11-18', MONTHLY, '2026-10', [], '2026-10-01')).toEqual([]);
+    // the day moved on (10 → 20 November): October's charge on the 10th is still October's, on its day
+    expect(monthCharges('2026-11-20', MONTHLY, '2026-10', ['2026-10-01'], '2026-10-01')).toEqual([
+      { day: '2026-10-01', done: true },
+    ]);
+    // an operation of the month after the set day isn't an earlier charge; a weekly one keeps its window
+    expect(monthCharges('2026-10-20', MONTHLY, '2026-09', ['2026-10-01'], '2026-09-01')).toEqual([]);
+    expect(monthCharges('2026-10-29', WEEKLY, '2026-10', [], '2026-10-01')).toEqual([
+      { day: '2026-10-29', done: false },
+    ]);
     // a year one: only its month
     expect(monthCharges('2027-03-12', everyMonths(12), '2026-12', [], '2026-10-01')).toEqual([]);
     expect(monthCharges('2027-03-12', everyMonths(12), '2027-03', [], '2026-10-01')).toEqual([

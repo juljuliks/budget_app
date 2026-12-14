@@ -340,13 +340,13 @@ test("the report's plan and fact: what was put aside laid out — the fund, then
   expect(pf.rest).toBeNull();
 });
 
-test('the leftover moved on with nothing else to put aside: "Сколько удалось отложить?" not asked, its answer gone', async () => {
+test('the leftover moved on with nothing else to put aside: "Сколько удалось отложить?" not asked, its answer gone; the step stays (where it went)', async () => {
   await september(50000, 0);
   await answerClose('2026-09', { saved: 'yes' });
   expect((await monthClose('2026-09')).answers.saved).toBe('yes');
   await answerClose('2026-09', { rest_choice: 'next' });
   const c = await monthClose('2026-09');
-  expect(c.steps).toEqual([]);
+  expect(c).toMatchObject({ steps: ['savings'], ask_minor: 0, complete: true });
   expect(c.answers).toMatchObject({ saved: null, saved_minor: null });
   // to savings again: asked anew
   await answerClose('2026-09', { rest_choice: 'savings' });

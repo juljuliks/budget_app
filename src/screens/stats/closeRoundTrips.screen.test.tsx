@@ -127,5 +127,15 @@ describe('6.6 round trips: «Изменить итоги» and back', () => {
     await tap(/Перенести на октябрь$/);
     await finish();
     expect(await dbState(CLOSED_AT)).toEqual(closed);
+    // carried, nothing else to put aside: «Изменить итоги ›» still has «Сбережения» — where it went, «В сбережения»
+    await openClose('Изменить итоги ›');
+    expect(await screen.findByText(/^перенесено на октябрь/)).toBeTruthy();
+    expect(screen.queryByText('Вопросов о сентябре нет')).toBeNull();
+    expect(screen.queryByText('Сколько удалось отложить?')).toBeNull();
+    await tap(/В сбережения$/);
+    expect(await screen.findByText(m('Да, 1 150 ₾'))).toBeTruthy();
+    await tap(/Перенести на октябрь$/);
+    await finish();
+    expect(await dbState(CLOSED_AT)).toEqual(closed);
   });
 });

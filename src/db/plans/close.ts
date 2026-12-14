@@ -153,7 +153,9 @@ export async function monthClose(ym: string, nowYm = currentYm()): Promise<Month
   const steps: CloseStep[] = [];
   if (payments.length) steps.push('payments');
   if (budget && budget.over_minor > 0) steps.push('over');
-  if (ask > 0 || funds.length) steps.push('savings');
+  // the leftover moved on with nothing else to put aside: asked once already — the step stays, to put it back in savings
+  const moved_on = !!row && !!budget && budget.rest_minor > 0 && answers.rest_choice === 'next';
+  if (ask > 0 || funds.length || moved_on) steps.push('savings');
   const saved_minor = ask <= 0 || !split ? null : split.locked + split.rest;
   const overAnswered =
     !budget ||

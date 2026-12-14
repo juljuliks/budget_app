@@ -115,9 +115,9 @@ describe('6.7 round trips: a subscription changed and changed back', () => {
     expect(await screen.findByText(/^20 ноября 2026/)).toBeTruthy();
     await tap('Сохранить');
     expect(await screen.findByText('Netflix — следующее списание 20 ноября')).toBeTruthy();
-    // its 10 October charge is not the one before 20 November: no charges in October, Netflix among the coming ones
-    expect(await screen.findByText('Нет списаний в октябре')).toBeTruthy();
-    await tap('Перейти: Предстоящие подписки ›');
+    // its 10 October charge is still October's (the day moved on after it)
+    expect(await screen.findByText(/✓ списано 10 окт$/)).toBeTruthy();
+    expect(screen.queryByText('Нет списаний в октябре')).toBeNull();
     await tap('Подписка: Netflix');
     expect((await payments())[0]).toMatchObject({ due: '2026-11-20' });
     await pickDue('2026-11-10');

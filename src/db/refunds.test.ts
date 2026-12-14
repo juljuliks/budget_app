@@ -190,4 +190,27 @@ test('"Сменить тип": a deposit made a refund leaves the month\'s incom
   await setTransactionKind(money, 'deposit');
   expect(await monthIncome(ym)).toBe(3000);
   expect(await (await getDb()).all('SELECT * FROM transaction_parts')).toEqual([]);
+  // as the bank's deposit came: in «Пополнение счёта», no source
+  expect(
+    await (await getDb()).get('SELECT category_id, category_source FROM transactions WHERE id = ?', [money]),
+  ).toEqual({ category_id: await topUpCategoryId(), category_source: null });
+});
+
+test('"Сменить тип": nothing to change — the same type, not money that came in, gone, or a refund settled on its purchase; a deposit moved to another category keeps it as a refund', async () => {
+  const { setTransactionKind } = require('@/db/transactions');
+  const db = await getDb();
+  const row = (id: number) => db.get('SELECT kind, category_id, category_source FROM transactions WHERE id = ?', [id]);
+  const deposit = await add('deposit', 3000, 'ANNA', NOW, 7);
+  const purchase = await add('purchase', 1000, 'SHOP', NOW, 1);
+  const settled = await add('refund', 500, 'SHOP', NOW, 1);
+  await db.run('UPDATE transactions SET refund_settled_at = 1 WHERE id = ?', [settled]);
+  const before = [await row(deposit), await row(purchase), await row(settled)];
+  await setTransactionKind(deposit, 'deposit');
+  await setTransactionKind(purchase, 'refund');
+  await setTransactionKind(settled, 'deposit');
+  await setTransactionKind(999999, 'refund');
+  expect([await row(deposit), await row(purchase), await row(settled)]).toEqual(before);
+  // in «👩 Маме» (a person paying back), not «Пополнение счёта»: made a refund, it stays there
+  await setTransactionKind(deposit, 'refund');
+  expect(await row(deposit)).toMatchObject({ kind: 'refund', category_id: 7 });
 });

@@ -1,6 +1,6 @@
 // "Сохранить" (what the choice means first, then save) and "Удалить мерчанта".
 import { useEffect, useState } from 'react';
-import { merchantFollowers, MerchantDetails } from '@/db/merchants';
+import { merchantFollowers, MerchantDetails, merchantUncategorized } from '@/db/merchants';
 import { plural } from '@/shared/lib/format';
 import { NO_CATEGORY } from '@/shared/lib/strings';
 import { sheetAlert } from '@/shared/ui/sheetAlert';
@@ -74,9 +74,11 @@ export function useMerchantActions(
     // its first category, none for one of different categories: nothing to change in the past, no question
     if (m.category_id === null) {
       if (m.mixed && name) {
+        // its past ones without a category get it too
+        const none = await merchantUncategorized(m.id);
         confirm(
           `Категория «${name}» для «${m.name}»`,
-          'Новые операции мерчанта будут получать её автоматически. Разные категории выключатся.',
+          `Новые операции мерчанта будут получать её автоматически${none ? `, прошлые без категории (${none}) — тоже` : ''}. Разные категории выключатся.`,
           apply('change'),
         );
       } else run(apply('change'));

@@ -278,13 +278,17 @@ describe('3.2.6–3.2.7 one category again', () => {
     await tap(within(rowOf('🛒 Продукты')).getByLabelText('Удалить: 🛒 Продукты'));
     await tap('Сохранить');
     expect(await screen.findByText('Категория «☕️ Кафе и рестораны» для «GLOVO»')).toBeTruthy();
+    // its past one without a category («подарок маме») gets it too: said
     expect(
-      screen.getByText('Новые операции мерчанта будут получать её автоматически. Разные категории выключатся.'),
+      screen.getByText(
+        'Новые операции мерчанта будут получать её автоматически, прошлые без категории (1) — тоже. Разные категории выключатся.',
+      ),
     ).toBeTruthy();
     await tap('Продолжить');
     expect(await screen.findByText('Категория «☕️ Кафе и рестораны» назначена мерчанту «GLOVO»')).toBeTruthy();
     expect(await isMixed()).toBe(false);
     expect(await ruleOf('GLOVO')).toBe('Кафе и рестораны');
+    expect(await q("SELECT 1 FROM transactions WHERE merchant_key = 'GLOVO' AND category_id IS NULL")).toEqual([]);
   });
   test('without one: new operations come without a category', async () => {
     await tap(within(rowOf('🛒 Продукты')).getByLabelText('Удалить: 🛒 Продукты'));

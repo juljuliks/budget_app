@@ -3,9 +3,12 @@ jest.mock('@/shared/navigation/navigation', () => ({ navigateWhenReady: jest.fn(
 import { getDb } from '@/db';
 import { ingestSms } from '@/ingest/ingest';
 import { assignCategory, assignCategoryToMany } from '@/categorize/assign';
-import { createCategory, deleteCategory } from '@/db/categories';
+import { createCategory, deleteCategory, setRecurring } from '@/db/categories';
+import { savePayment } from '@/db/recurring';
+import { MONTHLY } from '@/domain/period';
 import {
   categoryDeletePreview,
+  freezePastOfCategory,
   currentIdsOfCategory,
   remainingInCategory,
   sortOutSummary,
@@ -76,6 +79,21 @@ beforeEach(async () => {
   await setPlanAmount(currentYm(), shop, 50000);
 });
 
+describe('the past kept (freezePastOfCategory)', () => {
+  it('its operations before this month following a merchant become its own: all, those merchants only, none', async () => {
+    await freezePastOfCategory(shop, []);
+    expect(await row(zaraPast)).toEqual({ category_id: shop, category_source: 'rule' });
+    await freezePastOfCategory(shop, ['APPLE']);
+    expect([await row(zaraPast), await row(applePast)]).toEqual([
+      { category_id: shop, category_source: 'rule' },
+      { category_id: shop, category_source: 'user' },
+    ]);
+    await freezePastOfCategory(shop);
+    expect(await row(zaraPast)).toEqual({ category_id: shop, category_source: 'user' });
+    expect(await row(zaraNow1)).toEqual({ category_id: shop, category_source: 'rule' });
+  });
+});
+
 describe('the preview', () => {
   it('this month to move, the past kept, its merchants and plan', async () => {
     const p = await categoryDeletePreview(shop);
@@ -83,6 +101,27 @@ describe('the preview', () => {
     expect(p.past).toEqual({ n: 2, totals: [{ currency: 'GEL', amount_minor: 100000 }] });
     expect(p.merchants).toEqual(['ZARA', 'APPLE', 'HM']);
     expect(p.hasPlan).toBe(true);
+    expect(p.payments).toBe(0);
+  });
+
+  it('its payments: a subscription, its own regular one while it is one (another kind keeps it hidden — not said)', async () => {
+    const pay = (merchant_key: string | null, name: string) =>
+      savePayment({
+        category_id: shop,
+        merchant_key,
+        name,
+        amount_minor: 1000,
+        currency: 'GEL',
+        period: MONTHLY,
+        due: null,
+      });
+    await pay(null, 'Покупки');
+    await setRecurring(shop, true);
+    expect((await categoryDeletePreview(shop)).payments).toBe(1);
+    await setRecurring(shop, false);
+    expect((await categoryDeletePreview(shop)).payments).toBe(0);
+    await pay('ZARA', 'Zara');
+    expect((await categoryDeletePreview(shop)).payments).toBe(1);
   });
 });
 
@@ -137,6 +176,7 @@ describe('sorting out to several (path B)', () => {
     await assignCategoryToMany([woltNow], null, 'only', shop);
     expect((await remainingInCategory(shop)).n).toBe(0);
 
+    expect(await sortOutSummary(shop, [])).toEqual({ moved: [], deleted: { n: 0, totals: [] } });
     const s = await sortOutSummary(shop, ids);
     expect(s.moved.map((m) => [m.name, m.n, m.totals])).toEqual([
       ['Одежда', 2, [{ currency: 'GEL', amount_minor: 25000 }]],

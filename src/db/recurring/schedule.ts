@@ -135,7 +135,19 @@ export function monthCharges(
   const [from, to] = monthDays(ym);
   return chargesBetween(due, p, from, until && until < to ? until : to)
     .map((day) => ({ day, done: isDone(day, opDays, p) }))
+    .map((c) => (c.done || c.day >= due ? c : earlyInMonth(c.day, due, p, opDays, from)))
     .filter((c) => (c.day >= due || c.done) && c.day >= sinceDay);
+}
+
+/**
+ * A charge every N months before the set day, with no operation within its window: an operation of its month before the
+ * set day is it (the day moved on — 10 → 20 November: October's charge on the 10th is still October's), on that day.
+ */
+function earlyInMonth(day: string, due: string, p: Period, opDays: string[], from: string) {
+  if (p.unit !== 'month') return { day, done: false };
+  const end = due < addMonths(from, 1) ? due : addMonths(from, 1);
+  const op = opDays.find((o) => o >= from && o < end);
+  return op ? { day: op, done: true } : { day, done: false };
 }
 
 /**

@@ -67,6 +67,19 @@ export async function merchantFollowers(
   };
 }
 
+/** A merchant's operations with no category of their own (no source): a category of its own given — they get it too. */
+export async function merchantUncategorized(id: string): Promise<number> {
+  const db = await getDb();
+  return (
+    (
+      await db.get<{ n: number }>(
+        `SELECT count(*) AS n FROM transactions WHERE merchant_key = ? AND category_source IS NULL AND ${merchantSpendingSql()}`,
+        [id],
+      )
+    )?.n ?? 0
+  );
+}
+
 /**
  * Marks a merchant as of different categories (on) or not (off). On, the first time: its category goes, its operations
  * keep theirs (those that followed it become their own), and its list starts with the categories they had, the most

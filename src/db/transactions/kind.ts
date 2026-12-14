@@ -10,8 +10,8 @@ export type IncomeKind = (typeof INCOME_KIND_CHOICES)[number];
 
 /**
  * "Сменить тип": a deposit made a refund leaves "Пополнение счёта" (no longer income) for its merchant's category
- * (refundCategory), else none; a refund made a deposit goes whole (no parts) into "Пополнение счёта". A refund settled on
- * its purchase isn't changed.
+ * (refundCategory), else none; a refund made a deposit goes whole (no parts) into "Пополнение счёта", as the bank's
+ * deposits come (no source: back and forth leaves it as it was). A refund settled on its purchase isn't changed.
  */
 export async function setTransactionKind(id: number, kind: IncomeKind) {
   const db = await getDb();
@@ -34,7 +34,7 @@ export async function setTransactionKind(id: number, kind: IncomeKind) {
     if (kind === 'deposit') {
       await unsplitTransactions([id], t);
       await t.run(
-        "UPDATE transactions SET kind = 'deposit', category_id = ?, category_source = 'user', refund_target_id = NULL WHERE id = ?",
+        "UPDATE transactions SET kind = 'deposit', category_id = ?, category_source = NULL, refund_target_id = NULL WHERE id = ?",
         [topUp, id],
       );
       return;
